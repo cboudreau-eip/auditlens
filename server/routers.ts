@@ -5,6 +5,7 @@ import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { analyzePage } from "./seoAnalyzer";
 import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
+import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
 
 export const appRouter = router({
   system: systemRouter,
@@ -52,6 +53,27 @@ export const appRouter = router({
       )
       .mutation(async ({ input }) => {
         return await runBulkAudit(input.urls, input.concurrency);
+      }),
+
+    /** Analyze robots.txt for a domain */
+    analyzeRobots: publicProcedure
+      .input(z.object({ domain: z.string().min(1) }))
+      .mutation(async ({ input }) => {
+        return await analyzeRobotsTxt(input.domain);
+      }),
+
+    /** Test a URL path against parsed robots.txt rules */
+    testRobotsUrl: publicProcedure
+      .input(
+        z.object({
+          robotsContent: z.string(),
+          path: z.string(),
+          userAgent: z.string().default("Googlebot"),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const { userAgentBlocks } = parseRobotsTxt(input.robotsContent);
+        return testUrl(input.path, input.userAgent, userAgentBlocks);
       }),
   }),
 });

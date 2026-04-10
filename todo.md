@@ -50,3 +50,17 @@
 - [x] Frontend: Export results to formatted report (visually appealing, not plain CSV)
 - [x] Wire up Bulk Audit in sidebar navigation
 - [x] Write vitest tests for sitemap parsing and batch processing
+
+## Robots.txt Analyzer
+- [x] Backend: Fetch robots.txt from any domain URL
+- [x] Backend: Parse robots.txt directives (User-agent, Allow, Disallow, Sitemap, Crawl-delay)
+- [x] Backend: Validate syntax and flag errors (malformed lines, conflicting rules)
+- [x] Backend: Detect common issues (blocking important paths, blocking Googlebot, missing sitemap directive)
+- [x] Backend: Test specific URLs against the parsed rules to check if they are blocked
+- [x] Frontend: Robots.txt Analyzer page with domain input and styled report card
+- [x] Frontend: Display parsed rules grouped by user-agent with color-coded allow/disallow
+- [x] Frontend: URL tester — input a path and see if it's blocked or allowed per user-agent
+- [x] Frontend: Issues/warnings panel with severity badges
+- [x] Wire up "Robots.txt" in sidebar navigation between Bulk Audit and Competitors
+- [x] Write vitest tests for robots.txt parser and analyzer
+- [x] Add vitest coverage for detectIssues severity classification, calculateScore grading/penalty caps, and analyzeRobotsTxt end-to-end behavior

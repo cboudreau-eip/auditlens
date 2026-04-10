@@ -12,6 +12,7 @@ import {
   Layers,
   Users,
   BarChart3,
+  FileText,
   HelpCircle,
   LogOut,
 } from "lucide-react";
@@ -24,6 +25,7 @@ const navItems = [
   { icon: Link2, label: "Backlinks", path: "/backlinks" },
   { icon: Search, label: "Site Audit", path: "/site-audit" },
   { icon: Layers, label: "Bulk Audit", path: "/bulk-audit" },
+  { icon: FileText, label: "Robots.txt", path: "/robots-txt" },
   { icon: Users, label: "Competitors", path: "/competitors" },
   { icon: BarChart3, label: "Reports", path: "/reports" },
 ];
@@ -52,7 +54,7 @@ export default function Sidebar() {
         <ul className="space-y-1">
           {navItems.map((item) => {
             const isActive = location === item.path;
-            const isPlaceholder = !["/", "/site-audit", "/bulk-audit"].includes(item.path);
+            const isPlaceholder = !["/", "/site-audit", "/bulk-audit", "/robots-txt"].includes(item.path);
 
             return (
               <li key={item.label} className="relative">

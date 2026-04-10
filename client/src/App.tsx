@@ -7,6 +7,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import SiteAudit from "./pages/SiteAudit";
 import BulkAudit from "./pages/BulkAudit";
+import RobotsTxt from "./pages/RobotsTxt";
 
 function Router() {
   return (
@@ -14,6 +15,7 @@ function Router() {
       <Route path={"/"} component={Home} />
       <Route path={"/site-audit"} component={SiteAudit} />
       <Route path={"/bulk-audit"} component={BulkAudit} />
+      <Route path={"/robots-txt"} component={RobotsTxt} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
