@@ -25,10 +25,10 @@
 - [x] Page URL structure (clean, lowercase, hyphenated, no stop words)
 
 ## V4 — Page Experience
-- [ ] Page speed / LCP (Largest Contentful Paint under 2.5s)
-- [ ] Mobile friendliness (viewport meta tag, no horizontal scroll)
-- [ ] HTTPS check (served over secure connection)
-- [ ] Hreflang (present if multi-language site)
+- [x] Page speed / LCP estimate (HTML-based analysis of scripts, stylesheets, images, lazy loading)
+- [x] Mobile friendliness (viewport meta tag, fixed-width elements, table responsiveness)
+- [x] HTTPS check (served over secure connection)
+- [x] Hreflang (presence, self-referencing, x-default validation)
 
 ## Enhancements (V1 Gaps)
 - [x] Title keyword detection (compare against user-provided target keyword or extracted primary term)
@@ -38,3 +38,4 @@
 - [ ] Duplicate content detection (near-duplicate comparison across pages — requires bulk audit mode)
 - [ ] Harden keyword presence scoring logic with deterministic pass/warn/fail criteria
 - [ ] True orphan page detection via sitemap/crawl-based inbound-link graph (requires bulk audit mode)
+- [ ] Implement true LCP measurement via Google PageSpeed Insights API (lab or field data), keeping current HTML speed estimate as a separate advisory check

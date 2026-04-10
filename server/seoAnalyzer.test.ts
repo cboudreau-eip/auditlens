@@ -31,6 +31,11 @@ function makeHtml(parts: {
   body?: string;
   images?: string;
   links?: string;
+  viewport?: string;
+  hreflang?: string;
+  htmlLang?: string;
+  scripts?: string;
+  stylesheets?: string;
 }): string {
   const h1Content = Array.isArray(parts.h1)
     ? parts.h1.map((t) => `<h1>${t}</h1>`).join("")
@@ -39,8 +44,12 @@ function makeHtml(parts: {
       : "";
 
   return `<!DOCTYPE html>
-<html>
+<html${parts.htmlLang ? ` lang="${parts.htmlLang}"` : ""}>
 <head>
+  ${parts.viewport !== undefined ? (parts.viewport ? `<meta name="viewport" content="${parts.viewport}">` : "") : '<meta name="viewport" content="width=device-width, initial-scale=1">'}
+  ${parts.hreflang || ""}
+  ${parts.scripts || ""}
+  ${parts.stylesheets || ""}
   ${parts.title ? `<title>${parts.title}</title>` : ""}
   ${parts.metaDesc ? `<meta name="description" content="${parts.metaDesc}">` : ""}
   ${parts.canonical ? `<link rel="canonical" href="${parts.canonical}">` : ""}
@@ -91,6 +100,7 @@ const perfectPage = () =>
     body: `<p>Best cyberdeck guide 2024 is here. ${" word".repeat(400)}</p>`,
     images: '<img src="hero.jpg" alt="A detailed view of the top cyberdeck model for 2024">',
     links: '<a href="https://example.com/page-1">Page 1</a><a href="https://example.com/page-2">Page 2</a><a href="https://example.com/page-3">Page 3</a><a href="https://external.com/link">External</a>',
+    htmlLang: "en",
   });
 
 beforeEach(() => {
@@ -708,15 +718,149 @@ describe("V3: URL Structure", () => {
   });
 });
 
-// ─── OVERALL SCORING ───
+// ─── V4 PAGE EXPERIENCE ───
 
-describe("Overall Scoring", () => {
-  it("returns all 20 checks for a complete page", async () => {
+describe("V4: HTTPS Check", () => {
+  it("passes for HTTPS URLs", async () => {
     mockedAxios.get.mockResolvedValue({ data: perfectPage() });
     mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
     const result = await analyzePage(TEST_URL);
-    expect(result.totalChecks).toBe(20);
-    expect(result.checks.length).toBe(20);
+    const check = findCheck(result, "https-check");
+    expect(check?.status).toBe("pass");
+    expect(check?.score).toBe(100);
+    expect(check?.category).toBe("Security");
+  });
+
+  it("fails for HTTP URLs", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage("http://example.com/test-page");
+    const check = findCheck(result, "https-check");
+    expect(check?.status).toBe("fail");
+    expect(check?.score).toBe(0);
+  });
+});
+
+describe("V4: Mobile Friendliness", () => {
+  it("passes with proper viewport meta tag", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "mobile-friendly");
+    expect(check?.status).toBe("pass");
+    expect(check?.score).toBe(100);
+    expect(check?.category).toBe("Mobile");
+  });
+
+  it("fails when no viewport meta tag exists", async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({ viewport: "" }),
+    });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "mobile-friendly");
+    expect(check?.status).toBe("fail");
+    expect(check?.score).toBe(0);
+  });
+
+  it("warns when viewport is missing width=device-width", async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({ viewport: "initial-scale=1" }),
+    });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "mobile-friendly");
+    expect(check?.status).toBe("warning");
+    expect(check?.score).toBeLessThan(100);
+  });
+});
+
+describe("V4: Hreflang Tags", () => {
+  it("passes for single-language sites without hreflang", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "hreflang");
+    expect(check?.status).toBe("pass");
+    expect(check?.score).toBe(100);
+    expect(check?.category).toBe("International");
+  });
+
+  it("passes when hreflang tags are properly configured", async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({
+        htmlLang: "en",
+        hreflang: `<link rel="alternate" hreflang="en" href="${TEST_URL}">
+                   <link rel="alternate" hreflang="es" href="https://example.com/es/test-page">
+                   <link rel="alternate" hreflang="x-default" href="${TEST_URL}">`,
+      }),
+    });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "hreflang");
+    expect(check?.status).toBe("pass");
+    expect(check?.score).toBe(100);
+  });
+
+  it("warns when hreflang is missing both self-ref and x-default", async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({
+        htmlLang: "en",
+        hreflang: `<link rel="alternate" hreflang="fr" href="https://example.com/fr/test-page">
+                   <link rel="alternate" hreflang="es" href="https://example.com/es/test-page">`,
+      }),
+    });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "hreflang");
+    expect(check?.status).toBe("warning");
+    expect(check?.score).toBe(70);
+  });
+});
+
+describe("V4: Page Speed Estimate", () => {
+  it("passes for a clean page with few scripts", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "page-speed-estimate");
+    expect(check?.status).toBe("pass");
+    expect(check?.score).toBeGreaterThanOrEqual(75);
+    expect(check?.category).toBe("Performance");
+  });
+
+  it("warns when many external scripts are present", async () => {
+    const scripts = Array.from({ length: 12 }, (_, i) => `<script src="https://cdn.example.com/script${i}.js"></script>`).join("");
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({ scripts }),
+    });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "page-speed-estimate");
+    expect(check?.score).toBeLessThan(100);
+  });
+
+  it("penalizes render-blocking scripts", async () => {
+    const scripts = Array.from({ length: 5 }, (_, i) => `<script src="https://cdn.example.com/blocking${i}.js"></script>`).join("");
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({ scripts }),
+    });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "page-speed-estimate");
+    expect(check?.score).toBeLessThan(100);
+  });
+});
+
+// ─── OVERALL SCORING ───
+
+describe("Overall Scoring", () => {
+  it("returns all 24 checks for a complete page", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    expect(result.totalChecks).toBe(24);
+    expect(result.checks.length).toBe(24);
   });
 
   it("calculates overall score as average of all check scores", async () => {

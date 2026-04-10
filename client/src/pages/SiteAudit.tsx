@@ -26,6 +26,10 @@ import {
   Link2,
   Gauge,
   Settings2,
+  Shield,
+  Smartphone,
+  Languages,
+  Zap,
 } from "lucide-react";
 
 type CheckStatus = "pass" | "warning" | "fail";
@@ -64,10 +68,13 @@ const categoryConfig: Record<string, { icon: React.ReactNode; color: string }> =
   Links: { icon: <Link2 size={16} />, color: "#818CF8" },
   Performance: { icon: <Gauge size={16} />, color: "#F97316" },
   Technical: { icon: <Settings2 size={16} />, color: "#22D3EE" },
+  Security: { icon: <Shield size={16} />, color: "#4ADE80" },
+  Mobile: { icon: <Smartphone size={16} />, color: "#38BDF8" },
+  International: { icon: <Languages size={16} />, color: "#C084FC" },
 };
 
 /* Category display order */
-const categoryOrder = ["Meta Tags", "Structured Data", "Social", "Headings", "Images", "Keywords", "Content", "Links", "Performance", "Technical"];
+const categoryOrder = ["Meta Tags", "Structured Data", "Social", "Headings", "Images", "Keywords", "Content", "Links", "Performance", "Technical", "Security", "Mobile", "International"];
 
 /* --- Score Ring --- */
 function ScoreRing({ score, grade }: { score: number; grade: string }) {

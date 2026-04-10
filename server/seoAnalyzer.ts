@@ -7,6 +7,7 @@
  * V1 Enhancements (2): Title Keyword Detection, Image Alt Quality
  * V2 Content Signals (5): Twitter Cards, Word Count, Keyword Presence, Readability, Content Freshness
  * V3 Technical & Links (4): Internal Links, Broken Links, Image File Sizes, URL Structure
+ * V4 Page Experience (4): HTTPS, Mobile Friendliness, Hreflang, Page Speed Estimate
  */
 import * as cheerio from "cheerio";
 import axios from "axios";
@@ -1175,6 +1176,257 @@ export async function analyzePage(url: string): Promise<AuditResult> {
       details: `URL: ${url}\n\nIssues:\n${urlIssues.map((i) => `• ${i}`).join("\n")}`,
     });
   }
+
+  // =============================================
+  // V4 PAGE EXPERIENCE
+  // =============================================
+
+  // --- 21. HTTPS Check ---
+  const isHttps = url.startsWith("https://");
+  checks.push({
+    id: "https-check",
+    category: "Security",
+    name: "HTTPS",
+    status: isHttps ? "pass" : "fail",
+    score: isHttps ? 100 : 0,
+    message: isHttps
+      ? "Page is served over HTTPS. Secure connection confirmed."
+      : "Page is NOT served over HTTPS. This is a ranking signal and a security concern.",
+    details: isHttps
+      ? `URL: ${url}\n\nHTTPS is a confirmed Google ranking factor and essential for user trust.`
+      : `URL: ${url}\n\nMigrate to HTTPS as soon as possible. HTTPS is a confirmed Google ranking factor, required for HTTP/2, and essential for user trust. Most hosting providers (including Vercel) provide free SSL certificates.`,
+  });
+
+  // --- 22. Mobile Friendliness ---
+  const viewportMeta = $('meta[name="viewport"]').attr("content") || "";
+  const hasViewport = viewportMeta.length > 0;
+  const hasWidthDevice = viewportMeta.includes("width=device-width");
+  const hasInitialScale = viewportMeta.includes("initial-scale=1");
+
+  // Check for fixed-width elements that might cause horizontal scroll
+  const fixedWidthElements: string[] = [];
+  $("[style]").each((_, el) => {
+    const style = $(el).attr("style") || "";
+    const widthMatch = style.match(/width\s*:\s*(\d+)px/);
+    if (widthMatch && parseInt(widthMatch[1]) > 500) {
+      const tag = (el as any).tagName || "element";
+      fixedWidthElements.push(`<${tag}> with width: ${widthMatch[1]}px`);
+    }
+  });
+
+  // Check for tables without responsive wrappers
+  const nonResponsiveTables = $("table").length;
+
+  if (!hasViewport) {
+    checks.push({
+      id: "mobile-friendly",
+      category: "Mobile",
+      name: "Mobile Friendliness",
+      status: "fail",
+      score: 0,
+      message: "No viewport meta tag found. The page is not optimized for mobile devices.",
+      details: 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to the <head> section.\n\nWithout a viewport meta tag, mobile browsers will render the page at desktop width and scale it down, resulting in a poor mobile experience.',
+    });
+  } else {
+    let mobileScore = 100;
+    let mobileStatus: CheckStatus = "pass";
+    const mobileIssues: string[] = [];
+
+    if (!hasWidthDevice) {
+      mobileScore -= 30;
+      mobileIssues.push('Viewport meta tag is missing "width=device-width".');
+    }
+    if (!hasInitialScale) {
+      mobileScore -= 10;
+      mobileIssues.push('Viewport meta tag is missing "initial-scale=1".');
+    }
+    if (fixedWidthElements.length > 0) {
+      mobileScore -= 20;
+      mobileIssues.push(`${fixedWidthElements.length} element(s) with fixed pixel widths >500px found, which may cause horizontal scrolling.`);
+    }
+    if (nonResponsiveTables > 3) {
+      mobileScore -= 10;
+      mobileIssues.push(`${nonResponsiveTables} tables found. Consider making them responsive with overflow-x: auto wrappers.`);
+    }
+
+    mobileScore = Math.max(0, mobileScore);
+    if (mobileScore < 50) mobileStatus = "fail";
+    else if (mobileScore < 80) mobileStatus = "warning";
+
+    checks.push({
+      id: "mobile-friendly",
+      category: "Mobile",
+      name: "Mobile Friendliness",
+      status: mobileStatus,
+      score: mobileScore,
+      message: mobileIssues.length === 0
+        ? "Viewport meta tag is properly configured for mobile devices."
+        : `${mobileIssues.length} mobile-friendliness issue(s) detected.`,
+      details: mobileIssues.length === 0
+        ? `Viewport: ${viewportMeta}\n\nThe page has a properly configured viewport meta tag for responsive rendering on mobile devices.`
+        : `Viewport: ${viewportMeta}\n\nIssues:\n${mobileIssues.map((i) => `• ${i}`).join("\n")}${fixedWidthElements.length > 0 ? `\n\nFixed-width elements:\n${fixedWidthElements.slice(0, 5).join("\n")}` : ""}`,
+    });
+  }
+
+  // --- 23. Hreflang ---
+  const hreflangTags = $('link[rel="alternate"][hreflang]');
+  const hreflangCount = hreflangTags.length;
+  const hreflangValues: string[] = [];
+  hreflangTags.each((_, el) => {
+    const lang = $(el).attr("hreflang");
+    if (lang) hreflangValues.push(lang);
+  });
+
+  // Check if the page has any indicators of being multi-language
+  const htmlLang = $("html").attr("lang") || "";
+  const hasLangAttr = htmlLang.length > 0;
+
+  if (hreflangCount > 0) {
+    // Has hreflang tags — validate them
+    const hasSelfRef = hreflangValues.some((v) => {
+      const href = $(`link[rel="alternate"][hreflang="${v}"]`).attr("href") || "";
+      try {
+        const hrefUrl = new URL(href, url);
+        return hrefUrl.pathname === parsedPageUrl.pathname && hrefUrl.hostname === parsedPageUrl.hostname;
+      } catch {
+        return false;
+      }
+    });
+
+    const hasXDefault = hreflangValues.includes("x-default");
+
+    let hreflangScore = 100;
+    let hreflangStatus: CheckStatus = "pass";
+    const hreflangIssues: string[] = [];
+
+    if (!hasSelfRef) {
+      hreflangScore -= 20;
+      hreflangIssues.push("No self-referencing hreflang tag found. Each page should reference itself.");
+    }
+    if (!hasXDefault) {
+      hreflangScore -= 10;
+      hreflangIssues.push('No x-default hreflang found. Consider adding one for users outside targeted regions.');
+    }
+
+    if (hreflangScore < 70) hreflangStatus = "fail";
+    else if (hreflangScore < 90) hreflangStatus = "warning";
+
+    checks.push({
+      id: "hreflang",
+      category: "International",
+      name: "Hreflang Tags",
+      status: hreflangStatus,
+      score: hreflangScore,
+      message: hreflangIssues.length === 0
+        ? `${hreflangCount} hreflang tag(s) found. Multi-language setup looks correct.`
+        : `${hreflangCount} hreflang tag(s) found with ${hreflangIssues.length} issue(s).`,
+      details: `Languages: ${hreflangValues.join(", ")}\nHTML lang attribute: ${htmlLang || "not set"}${hreflangIssues.length > 0 ? `\n\nIssues:\n${hreflangIssues.map((i) => `• ${i}`).join("\n")}` : ""}`,
+    });
+  } else {
+    // No hreflang tags — this is fine for single-language sites
+    checks.push({
+      id: "hreflang",
+      category: "International",
+      name: "Hreflang Tags",
+      status: "pass",
+      score: 100,
+      message: hasLangAttr
+        ? `No hreflang tags found. Page language is set to "${htmlLang}". This is fine for single-language sites.`
+        : "No hreflang tags found. This is fine for single-language sites.",
+      details: `HTML lang attribute: ${htmlLang || "not set"}\n\nHreflang tags are only needed for sites that serve content in multiple languages or target different regions. If your site is single-language, no action is needed.`,
+    });
+  }
+
+  // --- 24. Page Speed Estimate ---
+  // We can't run Lighthouse from here, but we can estimate based on observable factors
+  let speedScore = 100;
+  const speedIssues: string[] = [];
+
+  // Factor 1: Number of external scripts
+  const externalScripts = $("script[src]").length;
+  if (externalScripts > 15) {
+    speedScore -= 25;
+    speedIssues.push(`${externalScripts} external scripts found. Too many scripts slow down page load.`);
+  } else if (externalScripts > 8) {
+    speedScore -= 10;
+    speedIssues.push(`${externalScripts} external scripts found. Consider reducing or deferring non-critical scripts.`);
+  }
+
+  // Factor 2: Render-blocking scripts (no async/defer)
+  let renderBlockingScripts = 0;
+  $("script[src]").each((_, el) => {
+    const hasAsync = $(el).attr("async") !== undefined;
+    const hasDefer = $(el).attr("defer") !== undefined;
+    const scriptType = $(el).attr("type") || "";
+    if (!hasAsync && !hasDefer && scriptType !== "module") {
+      renderBlockingScripts++;
+    }
+  });
+  if (renderBlockingScripts > 3) {
+    speedScore -= 20;
+    speedIssues.push(`${renderBlockingScripts} render-blocking scripts without async/defer. These delay page rendering.`);
+  } else if (renderBlockingScripts > 0) {
+    speedScore -= 10;
+    speedIssues.push(`${renderBlockingScripts} render-blocking script(s) without async/defer.`);
+  }
+
+  // Factor 3: External stylesheets
+  const externalStylesheets = $('link[rel="stylesheet"]').length;
+  if (externalStylesheets > 8) {
+    speedScore -= 15;
+    speedIssues.push(`${externalStylesheets} external stylesheets found. Consider combining or inlining critical CSS.`);
+  } else if (externalStylesheets > 4) {
+    speedScore -= 5;
+    speedIssues.push(`${externalStylesheets} external stylesheets found.`);
+  }
+
+  // Factor 4: Large images (from earlier check)
+  if (largeImages.length > 3) {
+    speedScore -= 15;
+    speedIssues.push(`${largeImages.length} oversized images (>200KB) will slow page load.`);
+  } else if (largeImages.length > 0) {
+    speedScore -= 5;
+    speedIssues.push(`${largeImages.length} image(s) over 200KB.`);
+  }
+
+  // Factor 5: Inline styles (large amounts suggest poor CSS architecture)
+  let inlineStyleChars = 0;
+  $("style").each((_, el) => {
+    inlineStyleChars += $(el).text().length;
+  });
+  if (inlineStyleChars > 50000) {
+    speedScore -= 10;
+    speedIssues.push(`${(inlineStyleChars / 1024).toFixed(0)}KB of inline CSS found. Consider moving to external stylesheets.`);
+  }
+
+  // Factor 6: Lazy loading on images
+  let lazyLoadedImages = 0;
+  images.each((_, el) => {
+    if ($(el).attr("loading") === "lazy") lazyLoadedImages++;
+  });
+  if (totalImages > 5 && lazyLoadedImages === 0) {
+    speedScore -= 10;
+    speedIssues.push(`${totalImages} images found but none use lazy loading. Add loading="lazy" to below-the-fold images.`);
+  }
+
+  speedScore = Math.max(0, Math.min(100, speedScore));
+  let speedStatus: CheckStatus = "pass";
+  if (speedScore < 50) speedStatus = "fail";
+  else if (speedScore < 75) speedStatus = "warning";
+
+  checks.push({
+    id: "page-speed-estimate",
+    category: "Performance",
+    name: "Page Speed Estimate",
+    status: speedStatus,
+    score: speedScore,
+    message: speedIssues.length === 0
+      ? "No major speed issues detected from HTML analysis."
+      : `${speedIssues.length} potential speed issue(s) detected.`,
+    details: speedIssues.length === 0
+      ? `Scripts: ${externalScripts}\nStylesheets: ${externalStylesheets}\nImages: ${totalImages} (${lazyLoadedImages} lazy-loaded)\n\nNote: This is an estimate based on HTML analysis. For accurate metrics, use Google PageSpeed Insights or Lighthouse.`
+      : `Issues:\n${speedIssues.map((i) => `• ${i}`).join("\n")}\n\nStats:\nScripts: ${externalScripts} (${renderBlockingScripts} render-blocking)\nStylesheets: ${externalStylesheets}\nImages: ${totalImages} (${lazyLoadedImages} lazy-loaded)\nInline CSS: ${(inlineStyleChars / 1024).toFixed(0)}KB\n\nNote: This is an estimate based on HTML analysis. For accurate Core Web Vitals, use Google PageSpeed Insights or Lighthouse.`,
+  });
 
   // =============================================
   // CALCULATE OVERALL SCORE
