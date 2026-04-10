@@ -67,3 +67,4 @@
 
 ## Navigation Updates
 - [x] Remove "Backlinks" from sidebar navigation
+- [x] Create and set a favicon for AuditLens
