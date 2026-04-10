@@ -4,6 +4,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 vi.mock("axios", () => ({
   default: {
     get: vi.fn(),
+    head: vi.fn(),
   },
 }));
 
@@ -29,6 +30,7 @@ function makeHtml(parts: {
   headings?: string;
   body?: string;
   images?: string;
+  links?: string;
 }): string {
   const h1Content = Array.isArray(parts.h1)
     ? parts.h1.map((t) => `<h1>${t}</h1>`).join("")
@@ -57,6 +59,7 @@ function makeHtml(parts: {
   ${parts.headings || ""}
   ${parts.body || ""}
   ${parts.images || ""}
+  ${parts.links || ""}
 </body>
 </html>`;
 }
@@ -87,6 +90,7 @@ const perfectPage = () =>
     headings: "<h2>Introduction</h2><h3>What is a Cyberdeck?</h3>",
     body: `<p>Best cyberdeck guide 2024 is here. ${" word".repeat(400)}</p>`,
     images: '<img src="hero.jpg" alt="A detailed view of the top cyberdeck model for 2024">',
+    links: '<a href="https://example.com/page-1">Page 1</a><a href="https://example.com/page-2">Page 2</a><a href="https://example.com/page-3">Page 3</a><a href="https://external.com/link">External</a>',
   });
 
 beforeEach(() => {
@@ -554,18 +558,170 @@ describe("V2: Content Freshness", () => {
   });
 });
 
+// ─── V3 TECHNICAL & LINKS ───
+
+describe("V3: Internal Links", () => {
+  it("passes with 3+ internal links", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "internal-links");
+    expect(check?.status).toBe("pass");
+    expect(check?.category).toBe("Links");
+  });
+
+  it("fails when no internal links exist", async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({
+        links: '<a href="https://external.com/page">External Only</a>',
+      }),
+    });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "internal-links");
+    expect(check?.status).toBe("fail");
+    expect(check?.score).toBe(0);
+  });
+
+  it("warns with fewer than 3 internal links", async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({
+        links: '<a href="https://example.com/page-1">Page 1</a><a href="https://external.com">Ext</a>',
+      }),
+    });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "internal-links");
+    expect(check?.status).toBe("warning");
+    expect(check?.score).toBe(50);
+  });
+});
+
+describe("V3: Broken Links", () => {
+  it("passes when all sampled links return 200", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "broken-links");
+    expect(check?.status).toBe("pass");
+    expect(check?.score).toBe(100);
+  });
+
+  it("detects broken links (4xx responses)", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockImplementation(async (url: string) => {
+      if (url.includes("page-1")) return { status: 404, headers: {} };
+      return { status: 200, headers: {} };
+    });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "broken-links");
+    expect(["warning", "fail"]).toContain(check?.status);
+    expect(check?.score).toBeLessThan(100);
+  });
+
+  it("warns on redirected links (3xx)", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockImplementation(async () => {
+      return { status: 301, headers: {} };
+    });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "broken-links");
+    expect(check?.status).toBe("warning");
+  });
+});
+
+describe("V3: Image File Sizes", () => {
+  it("passes when all images are under 200KB", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockImplementation(async (url: string) => {
+      if (url.includes("hero.jpg")) {
+        return { status: 200, headers: { "content-length": "50000" } };
+      }
+      return { status: 200, headers: {} };
+    });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "image-file-sizes");
+    expect(check?.status).toBe("pass");
+  });
+
+  it("warns when images are over 200KB", async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: makeHtml({
+        images: '<img src="https://example.com/big.jpg" alt="big image">',
+      }),
+    });
+    mockedAxios.head.mockImplementation(async (url: string) => {
+      if (url.includes("big.jpg")) {
+        return { status: 200, headers: { "content-length": "500000" } };
+      }
+      return { status: 200, headers: {} };
+    });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "image-file-sizes");
+    expect(["warning", "fail"]).toContain(check?.status);
+    expect(check?.score).toBeLessThan(100);
+  });
+
+  it("passes when no images exist", async () => {
+    mockedAxios.get.mockResolvedValue({ data: makeHtml({}) });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "image-file-sizes");
+    expect(check?.status).toBe("pass");
+  });
+});
+
+describe("V3: URL Structure", () => {
+  it("passes with a clean URL", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage(TEST_URL);
+    const check = findCheck(result, "url-structure");
+    expect(check?.status).toBe("pass");
+    expect(check?.score).toBe(100);
+    expect(check?.category).toBe("Technical");
+  });
+
+  it("warns with uppercase letters in URL", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage("https://example.com/My-Page-Title");
+    const check = findCheck(result, "url-structure");
+    expect(check?.status).toBe("warning");
+    expect(check?.score).toBeLessThan(100);
+  });
+
+  it("warns with underscores in URL", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage("https://example.com/my_page_title");
+    const check = findCheck(result, "url-structure");
+    expect(check?.status).toBe("warning");
+  });
+
+  it("warns with file extensions in URL", async () => {
+    mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
+    const result = await analyzePage("https://example.com/page.html");
+    const check = findCheck(result, "url-structure");
+    expect(check?.status).toBe("warning");
+  });
+});
+
 // ─── OVERALL SCORING ───
 
 describe("Overall Scoring", () => {
-  it("returns all 16 checks for a complete page", async () => {
+  it("returns all 20 checks for a complete page", async () => {
     mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
     const result = await analyzePage(TEST_URL);
-    expect(result.totalChecks).toBe(16);
-    expect(result.checks.length).toBe(16);
+    expect(result.totalChecks).toBe(20);
+    expect(result.checks.length).toBe(20);
   });
 
   it("calculates overall score as average of all check scores", async () => {
     mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
     const result = await analyzePage(TEST_URL);
     const expectedAvg = Math.round(result.checks.reduce((s, c) => s + c.score, 0) / result.checks.length);
     expect(result.overallScore).toBe(expectedAvg);
@@ -573,6 +729,7 @@ describe("Overall Scoring", () => {
 
   it("assigns correct grade based on score", async () => {
     mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
     const result = await analyzePage(TEST_URL);
     expect(result.overallScore).toBeGreaterThanOrEqual(70);
     expect(["A+", "A", "B"]).toContain(result.grade);
@@ -580,6 +737,7 @@ describe("Overall Scoring", () => {
 
   it("counts passed, warnings, and failed correctly", async () => {
     mockedAxios.get.mockResolvedValue({ data: perfectPage() });
+    mockedAxios.head.mockResolvedValue({ status: 200, headers: {} });
     const result = await analyzePage(TEST_URL);
     expect(result.passed + result.warnings + result.failed).toBe(result.totalChecks);
   });

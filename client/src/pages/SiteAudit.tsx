@@ -23,6 +23,9 @@ import {
   Image,
   Key,
   FileText,
+  Link2,
+  Gauge,
+  Settings2,
 } from "lucide-react";
 
 type CheckStatus = "pass" | "warning" | "fail";
@@ -58,10 +61,13 @@ const categoryConfig: Record<string, { icon: React.ReactNode; color: string }> =
   Images: { icon: <Image size={16} />, color: "#FBBF24" },
   Keywords: { icon: <Key size={16} />, color: "#FB923C" },
   Content: { icon: <FileText size={16} />, color: "#60A5FA" },
+  Links: { icon: <Link2 size={16} />, color: "#818CF8" },
+  Performance: { icon: <Gauge size={16} />, color: "#F97316" },
+  Technical: { icon: <Settings2 size={16} />, color: "#22D3EE" },
 };
 
 /* Category display order */
-const categoryOrder = ["Meta Tags", "Structured Data", "Social", "Headings", "Images", "Keywords", "Content"];
+const categoryOrder = ["Meta Tags", "Structured Data", "Social", "Headings", "Images", "Keywords", "Content", "Links", "Performance", "Technical"];
 
 /* --- Score Ring --- */
 function ScoreRing({ score, grade }: { score: number; grade: string }) {
@@ -576,8 +582,8 @@ export default function SiteAudit() {
               </div>
               <h3 className="text-base font-semibold text-white">Enter a URL to get started</h3>
               <p className="text-sm text-center max-w-md" style={{ color: "#64748B" }}>
-                Paste any page URL above and we will analyze its on-page SEO health across 16 checks including meta
-                tags, schema markup, heading structure, content quality, and keyword optimization.
+                Paste any page URL above and we will analyze its on-page SEO health across 20 checks including meta
+                tags, schema markup, heading structure, content quality, keyword optimization, links, and technical SEO.
               </p>
             </div>
           )}

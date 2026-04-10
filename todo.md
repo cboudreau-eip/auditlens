@@ -19,10 +19,10 @@
 - [x] Readability analysis (sentence/paragraph length)
 
 ## V3 — Technical & Links
-- [ ] Internal links analysis (count, orphan page detection)
-- [ ] Broken link detection (outbound and internal 404s)
-- [ ] Image file sizes (flag uncompressed/oversized images)
-- [ ] Page URL structure (clean, lowercase, hyphenated, no stop words)
+- [x] Internal links analysis (outgoing internal link count, external link count)
+- [x] Broken link detection (outbound and internal 404s)
+- [x] Image file sizes (flag uncompressed/oversized images)
+- [x] Page URL structure (clean, lowercase, hyphenated, no stop words)
 
 ## V4 — Page Experience
 - [ ] Page speed / LCP (Largest Contentful Paint under 2.5s)
@@ -37,3 +37,4 @@
 ## Backlog (Deferred)
 - [ ] Duplicate content detection (near-duplicate comparison across pages — requires bulk audit mode)
 - [ ] Harden keyword presence scoring logic with deterministic pass/warn/fail criteria
+- [ ] True orphan page detection via sitemap/crawl-based inbound-link graph (requires bulk audit mode)

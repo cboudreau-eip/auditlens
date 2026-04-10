@@ -1,11 +1,12 @@
 /**
  * AuditLens -- SEO Analyzer
  * Fetches a URL server-side, parses the HTML with Cheerio,
- * and runs V1 + V2 on-page SEO checks.
+ * and runs V1 + V2 + V3 on-page SEO checks.
  *
  * V1 Checks (9): Title, Meta Desc, Canonical, Robots, Schema, OG, H1, Heading Hierarchy, Image Alt
  * V1 Enhancements (2): Title Keyword Detection, Image Alt Quality
  * V2 Content Signals (5): Twitter Cards, Word Count, Keyword Presence, Readability, Content Freshness
+ * V3 Technical & Links (4): Internal Links, Broken Links, Image File Sizes, URL Structure
  */
 import * as cheerio from "cheerio";
 import axios from "axios";
@@ -894,6 +895,284 @@ export async function analyzePage(url: string): Promise<AuditResult> {
       score: 50,
       message: "No last-modified or published date found in meta tags.",
       details: "Add article:modified_time or article:published_time meta tags so search engines and tools can assess content freshness.",
+    });
+  }
+
+  // =============================================
+  // V3 TECHNICAL & LINKS
+  // =============================================
+
+  // --- 17. Internal Links Analysis ---
+  const parsedPageUrl = new URL(url);
+  const allLinks = $("a[href]");
+  const internalLinks: string[] = [];
+  const externalLinks: string[] = [];
+
+  allLinks.each((_, el) => {
+    const href = $(el).attr("href")?.trim();
+    if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
+
+    try {
+      const resolved = new URL(href, url);
+      if (resolved.hostname === parsedPageUrl.hostname) {
+        internalLinks.push(resolved.href);
+      } else {
+        externalLinks.push(resolved.href);
+      }
+    } catch {
+      // Relative URLs that can't be parsed — treat as internal
+      internalLinks.push(href);
+    }
+  });
+
+  const uniqueInternalLinks = Array.from(new Set(internalLinks));
+  const uniqueExternalLinks = Array.from(new Set(externalLinks));
+
+  if (uniqueInternalLinks.length === 0) {
+    checks.push({
+      id: "internal-links",
+      category: "Links",
+      name: "Internal Links",
+      status: "fail",
+      score: 0,
+      message: "No internal links found. This page may be an orphan or poorly connected.",
+      details: `Total links on page: ${allLinks.length}\nExternal links: ${uniqueExternalLinks.length}\n\nAdd internal links to help search engines discover and crawl related pages on your site.`,
+    });
+  } else if (uniqueInternalLinks.length < 3) {
+    checks.push({
+      id: "internal-links",
+      category: "Links",
+      name: "Internal Links",
+      status: "warning",
+      score: 50,
+      message: `Only ${uniqueInternalLinks.length} internal link(s) found. Consider adding more for better crawlability.`,
+      details: `Internal links: ${uniqueInternalLinks.length}\nExternal links: ${uniqueExternalLinks.length}\n\nLinks found:\n${uniqueInternalLinks.slice(0, 10).join("\n")}`,
+    });
+  } else {
+    checks.push({
+      id: "internal-links",
+      category: "Links",
+      name: "Internal Links",
+      status: "pass",
+      score: 100,
+      message: `${uniqueInternalLinks.length} internal links found. Good internal linking structure.`,
+      details: `Internal links: ${uniqueInternalLinks.length}\nExternal links: ${uniqueExternalLinks.length}\n\nSample internal links:\n${uniqueInternalLinks.slice(0, 10).join("\n")}${uniqueInternalLinks.length > 10 ? `\n... and ${uniqueInternalLinks.length - 10} more` : ""}`,
+    });
+  }
+
+  // --- 18. Broken Links Detection ---
+  // Check a sample of links (up to 20) for broken responses
+  const linksToCheck = [...uniqueInternalLinks.slice(0, 10), ...uniqueExternalLinks.slice(0, 10)];
+  const brokenLinks: { url: string; status: number | string }[] = [];
+  const redirectedLinks: { url: string; status: number }[] = [];
+
+  const linkCheckPromises = linksToCheck.map(async (linkUrl) => {
+    try {
+      const linkResp = await axios.head(linkUrl, {
+        timeout: 8000,
+        maxRedirects: 5,
+        validateStatus: () => true,
+        headers: { "User-Agent": "AuditLens SEO Analyzer/1.0" },
+      });
+      if (linkResp.status >= 400) {
+        brokenLinks.push({ url: linkUrl, status: linkResp.status });
+      } else if (linkResp.status >= 300 && linkResp.status < 400) {
+        redirectedLinks.push({ url: linkUrl, status: linkResp.status });
+      }
+    } catch (err: any) {
+      brokenLinks.push({ url: linkUrl, status: err.code || "TIMEOUT" });
+    }
+  });
+
+  await Promise.all(linkCheckPromises);
+
+  if (brokenLinks.length === 0 && redirectedLinks.length === 0) {
+    checks.push({
+      id: "broken-links",
+      category: "Links",
+      name: "Broken Links",
+      status: "pass",
+      score: 100,
+      message: `All ${linksToCheck.length} sampled links are valid (no 4xx/5xx responses).`,
+      details: `Checked ${linksToCheck.length} of ${uniqueInternalLinks.length + uniqueExternalLinks.length} total links.`,
+    });
+  } else if (brokenLinks.length === 0 && redirectedLinks.length > 0) {
+    checks.push({
+      id: "broken-links",
+      category: "Links",
+      name: "Broken Links",
+      status: "warning",
+      score: 70,
+      message: `No broken links found, but ${redirectedLinks.length} link(s) are redirected (3xx).`,
+      details: `Checked ${linksToCheck.length} links.\n\nRedirected links:\n${redirectedLinks.map((l) => `${l.url} → ${l.status}`).join("\n")}`,
+    });
+  } else {
+    const brokenPct = Math.round(((linksToCheck.length - brokenLinks.length) / linksToCheck.length) * 100);
+    checks.push({
+      id: "broken-links",
+      category: "Links",
+      name: "Broken Links",
+      status: brokenLinks.length > 3 ? "fail" : "warning",
+      score: Math.max(0, brokenPct),
+      message: `${brokenLinks.length} broken link(s) found out of ${linksToCheck.length} checked.`,
+      details: `Broken links:\n${brokenLinks.map((l) => `${l.url} → ${l.status}`).join("\n")}${redirectedLinks.length > 0 ? `\n\nRedirected links:\n${redirectedLinks.map((l) => `${l.url} → ${l.status}`).join("\n")}` : ""}`,
+    });
+  }
+
+  // --- 19. Image File Sizes ---
+  const imageSrcs: string[] = [];
+  images.each((_, el) => {
+    const src = $(el).attr("src");
+    if (src) {
+      try {
+        const resolved = new URL(src, url);
+        imageSrcs.push(resolved.href);
+      } catch {
+        // skip invalid URLs
+      }
+    }
+  });
+
+  const largeImages: { url: string; size: number }[] = [];
+  const checkedImages: { url: string; size: number }[] = [];
+
+  // Check up to 15 images
+  const imagesToCheck = imageSrcs.slice(0, 15);
+  const imageCheckPromises = imagesToCheck.map(async (imgUrl) => {
+    try {
+      const imgResp = await axios.head(imgUrl, {
+        timeout: 5000,
+        headers: { "User-Agent": "AuditLens SEO Analyzer/1.0" },
+        validateStatus: () => true,
+      });
+      const contentLength = parseInt(imgResp.headers["content-length"] || "0", 10);
+      if (contentLength > 0) {
+        checkedImages.push({ url: imgUrl, size: contentLength });
+        if (contentLength > 200 * 1024) { // > 200KB
+          largeImages.push({ url: imgUrl, size: contentLength });
+        }
+      }
+    } catch {
+      // skip unreachable images
+    }
+  });
+
+  await Promise.all(imageCheckPromises);
+
+  if (totalImages === 0) {
+    checks.push({
+      id: "image-file-sizes",
+      category: "Performance",
+      name: "Image File Sizes",
+      status: "pass",
+      score: 100,
+      message: "No images found on the page (nothing to check).",
+    });
+  } else if (checkedImages.length === 0) {
+    checks.push({
+      id: "image-file-sizes",
+      category: "Performance",
+      name: "Image File Sizes",
+      status: "warning",
+      score: 50,
+      message: "Could not determine image file sizes (no Content-Length headers available).",
+      details: "The server may not return Content-Length headers for images. Consider checking image sizes manually.",
+    });
+  } else if (largeImages.length === 0) {
+    checks.push({
+      id: "image-file-sizes",
+      category: "Performance",
+      name: "Image File Sizes",
+      status: "pass",
+      score: 100,
+      message: `All ${checkedImages.length} checked images are under 200KB. Good optimization.`,
+      details: `Checked ${checkedImages.length} of ${totalImages} images.\nLargest: ${(Math.max(...checkedImages.map((i) => i.size)) / 1024).toFixed(0)}KB`,
+    });
+  } else {
+    const pct = Math.round(((checkedImages.length - largeImages.length) / checkedImages.length) * 100);
+    checks.push({
+      id: "image-file-sizes",
+      category: "Performance",
+      name: "Image File Sizes",
+      status: largeImages.length > checkedImages.length / 2 ? "fail" : "warning",
+      score: pct,
+      message: `${largeImages.length} of ${checkedImages.length} checked images are over 200KB.`,
+      details: `Large images (>200KB):\n${largeImages.map((i) => `${i.url.substring(0, 80)} — ${(i.size / 1024).toFixed(0)}KB`).join("\n")}\n\nConsider compressing these images or using modern formats like WebP or AVIF.`,
+    });
+  }
+
+  // --- 20. URL Structure ---
+  const urlPath = parsedPageUrl.pathname;
+  const urlIssues: string[] = [];
+
+  // Check for uppercase letters
+  if (urlPath !== urlPath.toLowerCase()) {
+    urlIssues.push("URL contains uppercase letters. Use lowercase for consistency.");
+  }
+
+  // Check for underscores (should use hyphens)
+  if (urlPath.includes("_")) {
+    urlIssues.push("URL contains underscores. Use hyphens (-) instead for better SEO.");
+  }
+
+  // Check for multiple consecutive slashes
+  if (/\/\//.test(urlPath.replace(/^https?:\/\//, ""))) {
+    urlIssues.push("URL contains consecutive slashes.");
+  }
+
+  // Check for file extensions in URL (except common ones)
+  if (/\.(php|asp|aspx|jsp|cgi|html?)$/i.test(urlPath)) {
+    urlIssues.push("URL contains a file extension. Clean URLs without extensions are preferred.");
+  }
+
+  // Check for query parameters (not ideal for SEO)
+  if (parsedPageUrl.search && parsedPageUrl.search.length > 1) {
+    urlIssues.push(`URL contains query parameters (${parsedPageUrl.search}). Clean URLs are preferred for SEO.`);
+  }
+
+  // Check URL length
+  if (urlPath.length > 75) {
+    urlIssues.push(`URL path is long (${urlPath.length} chars). Shorter URLs tend to perform better.`);
+  }
+
+  // Check for stop words (common ones)
+  const stopWords = ["and", "the", "for", "with", "from", "that", "this", "are", "was", "were"];
+  const urlSegments = urlPath.split(/[-/]/).filter(Boolean);
+  const foundStopWords = urlSegments.filter((seg) => stopWords.includes(seg.toLowerCase()));
+
+  if (foundStopWords.length > 2) {
+    urlIssues.push(`URL contains multiple stop words: ${foundStopWords.join(", ")}. Consider removing them.`);
+  }
+
+  if (urlIssues.length === 0) {
+    checks.push({
+      id: "url-structure",
+      category: "Technical",
+      name: "URL Structure",
+      status: "pass",
+      score: 100,
+      message: "URL structure is clean and SEO-friendly.",
+      details: `URL: ${url}\nPath: ${urlPath}\n\nURL is lowercase, uses hyphens, has no unnecessary parameters, and is a reasonable length.`,
+    });
+  } else if (urlIssues.length <= 2) {
+    checks.push({
+      id: "url-structure",
+      category: "Technical",
+      name: "URL Structure",
+      status: "warning",
+      score: 60,
+      message: `${urlIssues.length} URL structure issue(s) found.`,
+      details: `URL: ${url}\n\nIssues:\n${urlIssues.map((i) => `• ${i}`).join("\n")}`,
+    });
+  } else {
+    checks.push({
+      id: "url-structure",
+      category: "Technical",
+      name: "URL Structure",
+      status: "fail",
+      score: 30,
+      message: `${urlIssues.length} URL structure issues found. URL needs improvement.`,
+      details: `URL: ${url}\n\nIssues:\n${urlIssues.map((i) => `• ${i}`).join("\n")}`,
     });
   }
 
