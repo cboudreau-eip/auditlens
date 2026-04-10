@@ -69,3 +69,17 @@
 - [x] Remove "Backlinks" from sidebar navigation
 - [x] Create and set a favicon for AuditLens
 - [x] Fix favicon not showing in browser tab (added PNG formats in multiple sizes + apple-touch-icon)
+
+## Redirect Map Manager
+- [x] Backend: Parse CSV or text input of old→new URL pairs
+- [x] Backend: Validate redirect pairs (detect missing targets, duplicate sources, malformed URLs)
+- [x] Backend: Live-test redirects by following HTTP redirects and checking final destination matches expected new URL
+- [x] Backend: Detect redirect chains (A→B→C) and loops (A→B→A)
+- [x] Backend: Generate vercel.json redirects config export
+- [x] Backend: Generate _redirects file export (Netlify-style)
+- [x] Frontend: Redirect Map Manager page with CSV upload and paste input
+- [x] Frontend: Sortable/filterable results table with status badges (valid, missing, chain, loop, mismatch)
+- [x] Frontend: Summary stats (total redirects, valid, issues found)
+- [x] Frontend: Export buttons for vercel.json and _redirects formats
+- [x] Wire up "Redirects" in sidebar navigation
+- [x] Write vitest tests for redirect analyzer

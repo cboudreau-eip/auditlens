@@ -6,6 +6,7 @@ import { z } from "zod";
 import { analyzePage } from "./seoAnalyzer";
 import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
 import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
+import { parseRedirectInput, validatePairs, analyzeRedirects, generateVercelConfig, generateNetlifyRedirects } from "./redirectAnalyzer";
 
 export const appRouter = router({
   system: systemRouter,
@@ -74,6 +75,48 @@ export const appRouter = router({
       .mutation(async ({ input }) => {
         const { userAgentBlocks } = parseRobotsTxt(input.robotsContent);
         return testUrl(input.path, input.userAgent, userAgentBlocks);
+      }),
+
+    /** Parse redirect input (CSV/text) and validate pairs */
+    parseRedirects: publicProcedure
+      .input(z.object({ input: z.string().min(1) }))
+      .mutation(async ({ input }) => {
+        const pairs = parseRedirectInput(input.input);
+        const validationIssues = validatePairs(pairs);
+        return { pairs, validationIssues };
+      }),
+
+    /** Analyze redirects — validate, detect chains/loops, optionally live-test */
+    analyzeRedirects: publicProcedure
+      .input(
+        z.object({
+          input: z.string().min(1),
+          liveTest: z.boolean().default(false),
+          concurrency: z.number().min(1).max(10).default(5),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const pairs = parseRedirectInput(input.input);
+        const validationIssues = validatePairs(pairs);
+        const analysis = await analyzeRedirects(pairs, input.liveTest, input.concurrency);
+        return { ...analysis, validationIssues };
+      }),
+
+    /** Generate export configs from redirect pairs */
+    exportRedirects: publicProcedure
+      .input(
+        z.object({
+          input: z.string().min(1),
+          format: z.enum(["vercel", "netlify"]),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const pairs = parseRedirectInput(input.input);
+        if (input.format === "vercel") {
+          return { content: generateVercelConfig(pairs), filename: "vercel.json" };
+        } else {
+          return { content: generateNetlifyRedirects(pairs), filename: "_redirects" };
+        }
       }),
   }),
 });
