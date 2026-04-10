@@ -4,6 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { analyzePage } from "./seoAnalyzer";
+import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
 
 export const appRouter = router({
   system: systemRouter,
@@ -23,6 +24,34 @@ export const appRouter = router({
       .input(z.object({ url: z.string().url() }))
       .mutation(async ({ input }) => {
         return await analyzePage(input.url);
+      }),
+
+    /** Parse a sitemap URL and return the list of page URLs */
+    parseSitemap: publicProcedure
+      .input(z.object({ sitemapUrl: z.string().url() }))
+      .mutation(async ({ input }) => {
+        const urls = await parseSitemap(input.sitemapUrl);
+        return { urls, count: urls.length };
+      }),
+
+    /** Parse a newline-separated list of URLs */
+    parseUrlList: publicProcedure
+      .input(z.object({ text: z.string() }))
+      .mutation(async ({ input }) => {
+        const urls = parseUrlList(input.text);
+        return { urls, count: urls.length };
+      }),
+
+    /** Run a bulk audit on a list of URLs */
+    bulkAudit: publicProcedure
+      .input(
+        z.object({
+          urls: z.array(z.string().url()).min(1).max(500),
+          concurrency: z.number().min(1).max(5).default(3),
+        })
+      )
+      .mutation(async ({ input }) => {
+        return await runBulkAudit(input.urls, input.concurrency);
       }),
   }),
 });

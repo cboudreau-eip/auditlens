@@ -39,3 +39,14 @@
 - [ ] Harden keyword presence scoring logic with deterministic pass/warn/fail criteria
 - [ ] True orphan page detection via sitemap/crawl-based inbound-link graph (requires bulk audit mode)
 - [ ] Implement true LCP measurement via Google PageSpeed Insights API (lab or field data), keeping current HTML speed estimate as a separate advisory check
+
+## Bulk Audit Mode
+- [x] Backend: Sitemap XML parser to extract URLs from a sitemap URL
+- [x] Backend: Batch processing endpoint that audits multiple URLs with concurrency control
+- [x] Frontend: Bulk Audit page with sitemap URL input or paste URL list textarea
+- [x] Frontend: Progress indicator with loading animation during bulk audit (note: uses loading spinner, not real-time counter — tRPC mutation returns all results at once)
+- [ ] Upgrade to real-time progress via SSE or polling to show completed/total count live
+- [x] Frontend: Summary dashboard with per-page scores, sortable/filterable table
+- [x] Frontend: Export results to formatted report (visually appealing, not plain CSV)
+- [x] Wire up Bulk Audit in sidebar navigation
+- [x] Write vitest tests for sitemap parsing and batch processing

@@ -9,6 +9,7 @@ import {
   Key,
   Link2,
   Search,
+  Layers,
   Users,
   BarChart3,
   HelpCircle,
@@ -22,6 +23,7 @@ const navItems = [
   { icon: Key, label: "Keywords", path: "/keywords" },
   { icon: Link2, label: "Backlinks", path: "/backlinks" },
   { icon: Search, label: "Site Audit", path: "/site-audit" },
+  { icon: Layers, label: "Bulk Audit", path: "/bulk-audit" },
   { icon: Users, label: "Competitors", path: "/competitors" },
   { icon: BarChart3, label: "Reports", path: "/reports" },
 ];
@@ -50,7 +52,7 @@ export default function Sidebar() {
         <ul className="space-y-1">
           {navItems.map((item) => {
             const isActive = location === item.path;
-            const isPlaceholder = !["/", "/site-audit"].includes(item.path);
+            const isPlaceholder = !["/", "/site-audit", "/bulk-audit"].includes(item.path);
 
             return (
               <li key={item.label} className="relative">
