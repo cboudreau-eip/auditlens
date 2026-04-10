@@ -65,27 +65,6 @@ export default function Sidebar() {
         </ul>
       </nav>
 
-      {/* Pro Plan Card */}
-      <div className="px-4 mb-6">
-        <div className="rounded-xl p-4" style={{ background: 'rgba(0, 229, 255, 0.05)', border: '1px solid rgba(0, 229, 255, 0.1)' }}>
-          <p className="text-xs font-bold tracking-wide" style={{ color: '#34D399' }}>
-            PRO PLAN ACTIVE
-          </p>
-          <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: '#64748B' }}>
-            Upgrade for deeper competitor analytics and weekly PDFs.
-          </p>
-          <button
-            className="mt-3 w-full py-2 rounded-lg text-xs font-semibold transition-all"
-            style={{
-              background: 'linear-gradient(135deg, #00E5FF 0%, #0891B2 100%)',
-              color: '#0B1120',
-            }}
-          >
-            Upgrade to Pro
-          </button>
-        </div>
-      </div>
-
       {/* Bottom Links */}
       <div className="px-3 pb-6 space-y-1">
         <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#94A3B8] hover:text-[#CBD5E1] hover:bg-white/[0.03] transition-all">
