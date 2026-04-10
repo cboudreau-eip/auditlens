@@ -1,5 +1,5 @@
 /**
- * NeonSEO Dashboard — Home Page
+ * AuditLens Dashboard — Home Page
  * Layout: Fixed sidebar (220px) + scrollable main content
  * Grid: Row 1 = HealthGauge + 3 StatCards (equal height)
  *        Row 2 = Rankings Chart (full width)

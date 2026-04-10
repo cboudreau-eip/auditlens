@@ -1,5 +1,5 @@
 /**
- * NeonSEO Sidebar
+ * AuditLens Sidebar
  * Design: Dark navy sidebar with neon cyan active indicator
  * Fixed left, ~220px wide
  */
@@ -31,10 +31,10 @@ export default function Sidebar() {
       {/* Brand */}
       <div className="px-6 pt-6 pb-8">
         <h1 className="text-xl font-extrabold tracking-tight" style={{ color: '#00E5FF' }}>
-          <span className="neon-text-cyan">NeonSEO</span>
+          <span className="neon-text-cyan">AuditLens</span>
         </h1>
         <p className="text-[10px] font-semibold tracking-[0.2em] uppercase mt-0.5" style={{ color: '#64748B' }}>
-          Digital Observatory
+          SEO Health Platform
         </p>
       </div>
 
