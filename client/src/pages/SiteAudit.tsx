@@ -1,6 +1,7 @@
 /**
- * AuditLens — Site Audit Page
- * URL input → server-side fetch → scrollable report card with grades
+ * AuditLens -- Site Audit Page
+ * URL input -> server-side fetch -> scrollable report card with grades
+ * Checks are grouped by category with collapsible sections
  */
 import { useState } from "react";
 import Sidebar from "@/components/Sidebar";
@@ -15,6 +16,13 @@ import {
   ChevronUp,
   Globe,
   Loader2,
+  Tag,
+  Code2,
+  Share2,
+  Heading,
+  Image,
+  Key,
+  FileText,
 } from "lucide-react";
 
 type CheckStatus = "pass" | "warning" | "fail";
@@ -41,7 +49,21 @@ interface AuditResult {
   checks: CheckResult[];
 }
 
-/* ─── Score Ring ─── */
+/* Category icon + color mapping */
+const categoryConfig: Record<string, { icon: React.ReactNode; color: string }> = {
+  "Meta Tags": { icon: <Tag size={16} />, color: "#00E5FF" },
+  "Structured Data": { icon: <Code2 size={16} />, color: "#A78BFA" },
+  Social: { icon: <Share2 size={16} />, color: "#F472B6" },
+  Headings: { icon: <Heading size={16} />, color: "#34D399" },
+  Images: { icon: <Image size={16} />, color: "#FBBF24" },
+  Keywords: { icon: <Key size={16} />, color: "#FB923C" },
+  Content: { icon: <FileText size={16} />, color: "#60A5FA" },
+};
+
+/* Category display order */
+const categoryOrder = ["Meta Tags", "Structured Data", "Social", "Headings", "Images", "Keywords", "Content"];
+
+/* --- Score Ring --- */
 function ScoreRing({ score, grade }: { score: number; grade: string }) {
   const radius = 70;
   const circumference = 2 * Math.PI * radius;
@@ -56,16 +78,11 @@ function ScoreRing({ score, grade }: { score: number; grade: string }) {
   return (
     <div className="flex flex-col items-center">
       <svg width="180" height="180" viewBox="0 0 180 180">
-        {/* Background ring */}
+        <circle cx="90" cy="90" r={radius} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="10" />
         <circle
-          cx="90" cy="90" r={radius}
-          fill="none"
-          stroke="rgba(255,255,255,0.05)"
-          strokeWidth="10"
-        />
-        {/* Score arc */}
-        <circle
-          cx="90" cy="90" r={radius}
+          cx="90"
+          cy="90"
+          r={radius}
           fill="none"
           stroke={getColor()}
           strokeWidth="10"
@@ -78,7 +95,6 @@ function ScoreRing({ score, grade }: { score: number; grade: string }) {
             transition: "stroke-dashoffset 1s ease-out",
           }}
         />
-        {/* Score text */}
         <text x="90" y="82" textAnchor="middle" fill="white" fontSize="36" fontWeight="800">
           {score}
         </text>
@@ -90,14 +106,14 @@ function ScoreRing({ score, grade }: { score: number; grade: string }) {
   );
 }
 
-/* ─── Status Icon ─── */
+/* --- Status Icon --- */
 function StatusIcon({ status }: { status: CheckStatus }) {
   if (status === "pass") return <CheckCircle2 size={20} className="text-emerald-400 shrink-0" />;
   if (status === "warning") return <AlertTriangle size={20} className="text-amber-400 shrink-0" />;
   return <XCircle size={20} className="text-red-400 shrink-0" />;
 }
 
-/* ─── Status Badge ─── */
+/* --- Status Badge --- */
 function StatusBadge({ status }: { status: CheckStatus }) {
   const styles: Record<CheckStatus, string> = {
     pass: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
@@ -117,7 +133,7 @@ function StatusBadge({ status }: { status: CheckStatus }) {
   );
 }
 
-/* ─── Single Check Card ─── */
+/* --- Single Check Card --- */
 function CheckCard({ check }: { check: CheckResult }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -134,19 +150,19 @@ function CheckCard({ check }: { check: CheckResult }) {
         <StatusIcon status={check.status} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2 mb-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold tracking-wider uppercase" style={{ color: "#64748B" }}>
-                {check.category}
-              </span>
-            </div>
+            <h3 className="text-sm font-semibold text-white">{check.name}</h3>
             <div className="flex items-center gap-2">
               <StatusBadge status={check.status} />
-              <span className="text-xs font-bold" style={{ color: check.score >= 80 ? "#00E5FF" : check.score >= 60 ? "#FBBF24" : "#EF4444" }}>
+              <span
+                className="text-xs font-bold"
+                style={{
+                  color: check.score >= 80 ? "#00E5FF" : check.score >= 60 ? "#FBBF24" : "#EF4444",
+                }}
+              >
                 {check.score}/100
               </span>
             </div>
           </div>
-          <h3 className="text-sm font-semibold text-white mb-1">{check.name}</h3>
           <p className="text-xs leading-relaxed" style={{ color: "#94A3B8" }}>
             {check.message}
           </p>
@@ -182,16 +198,132 @@ function CheckCard({ check }: { check: CheckResult }) {
   );
 }
 
-/* ─── Main Page ─── */
+/* --- Category Group --- */
+function CategoryGroup({ category, checks }: { category: string; checks: CheckResult[] }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const config = categoryConfig[category] || { icon: <Tag size={16} />, color: "#94A3B8" };
+
+  const passed = checks.filter((c) => c.status === "pass").length;
+  const total = checks.length;
+  const allPassed = passed === total;
+  const hasFails = checks.some((c) => c.status === "fail");
+
+  // Category score = average of check scores in this category
+  const avgScore = Math.round(checks.reduce((sum, c) => sum + c.score, 0) / total);
+
+  return (
+    <div className="mb-4">
+      {/* Category Header */}
+      <div
+        className="flex items-center justify-between px-4 py-3 rounded-xl cursor-pointer transition-all hover:bg-white/[0.02]"
+        style={{
+          background: "rgba(15, 23, 42, 0.4)",
+          border: "1px solid rgba(255,255,255,0.04)",
+        }}
+        onClick={() => setCollapsed(!collapsed)}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className="w-8 h-8 rounded-lg flex items-center justify-center"
+            style={{ background: `${config.color}15`, color: config.color }}
+          >
+            {config.icon}
+          </div>
+          <div>
+            <h4 className="text-sm font-semibold text-white">{category}</h4>
+            <p className="text-[11px]" style={{ color: "#64748B" }}>
+              {passed}/{total} checks passed
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {/* Mini score indicator */}
+          <div className="flex items-center gap-1.5">
+            <div
+              className="w-2 h-2 rounded-full"
+              style={{
+                background: allPassed ? "#34D399" : hasFails ? "#EF4444" : "#FBBF24",
+                boxShadow: `0 0 6px ${allPassed ? "#34D39960" : hasFails ? "#EF444460" : "#FBBF2460"}`,
+              }}
+            />
+            <span
+              className="text-xs font-bold"
+              style={{ color: avgScore >= 80 ? "#00E5FF" : avgScore >= 60 ? "#FBBF24" : "#EF4444" }}
+            >
+              {avgScore}
+            </span>
+          </div>
+          {collapsed ? (
+            <ChevronDown size={16} style={{ color: "#64748B" }} />
+          ) : (
+            <ChevronUp size={16} style={{ color: "#64748B" }} />
+          )}
+        </div>
+      </div>
+
+      {/* Checks within category */}
+      {!collapsed && (
+        <div className="space-y-2 mt-2 ml-4">
+          {checks.map((check) => (
+            <CheckCard key={check.id} check={check} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --- Filter Tabs --- */
+type FilterType = "all" | "pass" | "warning" | "fail";
+
+function FilterTabs({
+  active,
+  onChange,
+  counts,
+}: {
+  active: FilterType;
+  onChange: (f: FilterType) => void;
+  counts: { all: number; pass: number; warning: number; fail: number };
+}) {
+  const tabs: { key: FilterType; label: string; color: string }[] = [
+    { key: "all", label: "All", color: "#00E5FF" },
+    { key: "pass", label: "Passed", color: "#34D399" },
+    { key: "warning", label: "Warnings", color: "#FBBF24" },
+    { key: "fail", label: "Failed", color: "#EF4444" },
+  ];
+
+  return (
+    <div className="flex gap-2">
+      {tabs.map((tab) => (
+        <button
+          key={tab.key}
+          onClick={() => onChange(tab.key)}
+          className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+          style={{
+            background: active === tab.key ? `${tab.color}20` : "transparent",
+            color: active === tab.key ? tab.color : "#64748B",
+            border: `1px solid ${active === tab.key ? `${tab.color}40` : "rgba(255,255,255,0.06)"}`,
+          }}
+        >
+          {tab.label} ({counts[tab.key]})
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* --- Main Page --- */
 export default function SiteAudit() {
   const [url, setUrl] = useState("");
   const [result, setResult] = useState<AuditResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FilterType>("all");
 
   const auditMutation = trpc.seo.audit.useMutation({
     onSuccess: (data) => {
       setResult(data);
       setError(null);
+      setFilter("all");
     },
     onError: (err) => {
       setError(err.message || "Failed to audit the page. Please check the URL and try again.");
@@ -214,6 +346,27 @@ export default function SiteAudit() {
 
   const isLoading = auditMutation.isPending;
 
+  // Group checks by category and apply filter
+  const getGroupedChecks = () => {
+    if (!result) return [];
+
+    const filtered = filter === "all" ? result.checks : result.checks.filter((c) => c.status === filter);
+
+    // Group by category
+    const groups: Record<string, CheckResult[]> = {};
+    for (const check of filtered) {
+      if (!groups[check.category]) groups[check.category] = [];
+      groups[check.category].push(check);
+    }
+
+    // Sort by predefined order
+    return categoryOrder
+      .filter((cat) => groups[cat] && groups[cat].length > 0)
+      .map((cat) => ({ category: cat, checks: groups[cat] }));
+  };
+
+  const groupedChecks = getGroupedChecks();
+
   return (
     <div className="min-h-screen" style={{ background: "#0B1120" }}>
       <Sidebar />
@@ -224,11 +377,16 @@ export default function SiteAudit() {
           <div className="card-dark p-6 mb-6">
             <h2 className="text-lg font-bold text-white mb-1">On-Page SEO Audit</h2>
             <p className="text-sm mb-5" style={{ color: "#64748B" }}>
-              Enter a URL to analyze its on-page SEO health. We check metadata, schema, headings, images, and more.
+              Enter a URL to analyze its on-page SEO health. We check metadata, schema, headings, images, content
+              quality, and more.
             </p>
             <form onSubmit={handleSubmit} className="flex gap-3">
               <div className="flex-1 relative">
-                <Globe size={18} className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: "#64748B" }} />
+                <Globe
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2"
+                  style={{ color: "#64748B" }}
+                />
                 <input
                   type="text"
                   value={url}
@@ -316,7 +474,6 @@ export default function SiteAudit() {
                       {result.url}
                     </p>
                     <div className="grid grid-cols-3 gap-4">
-                      {/* Passed */}
                       <div
                         className="rounded-xl p-4 text-center"
                         style={{
@@ -325,11 +482,13 @@ export default function SiteAudit() {
                         }}
                       >
                         <p className="text-2xl font-extrabold text-emerald-400">{result.passed}</p>
-                        <p className="text-[11px] font-semibold tracking-wider uppercase mt-1" style={{ color: "#64748B" }}>
+                        <p
+                          className="text-[11px] font-semibold tracking-wider uppercase mt-1"
+                          style={{ color: "#64748B" }}
+                        >
                           Passed
                         </p>
                       </div>
-                      {/* Warnings */}
                       <div
                         className="rounded-xl p-4 text-center"
                         style={{
@@ -338,11 +497,13 @@ export default function SiteAudit() {
                         }}
                       >
                         <p className="text-2xl font-extrabold text-amber-400">{result.warnings}</p>
-                        <p className="text-[11px] font-semibold tracking-wider uppercase mt-1" style={{ color: "#64748B" }}>
+                        <p
+                          className="text-[11px] font-semibold tracking-wider uppercase mt-1"
+                          style={{ color: "#64748B" }}
+                        >
                           Warnings
                         </p>
                       </div>
-                      {/* Failed */}
                       <div
                         className="rounded-xl p-4 text-center"
                         style={{
@@ -351,7 +512,10 @@ export default function SiteAudit() {
                         }}
                       >
                         <p className="text-2xl font-extrabold text-red-400">{result.failed}</p>
-                        <p className="text-[11px] font-semibold tracking-wider uppercase mt-1" style={{ color: "#64748B" }}>
+                        <p
+                          className="text-[11px] font-semibold tracking-wider uppercase mt-1"
+                          style={{ color: "#64748B" }}
+                        >
                           Failed
                         </p>
                       </div>
@@ -359,21 +523,44 @@ export default function SiteAudit() {
                   </div>
                 </div>
                 <p className="text-[11px] mt-4 text-right" style={{ color: "#475569" }}>
-                  Audited at {new Date(result.fetchedAt).toLocaleString()}
+                  Audited at {new Date(result.fetchedAt).toLocaleString()} | {result.totalChecks} checks performed
                 </p>
               </div>
 
-              {/* Individual Checks */}
+              {/* Detailed Results with Category Grouping */}
               <div className="card-dark p-6">
-                <h3 className="text-lg font-bold text-white mb-1">Detailed Results</h3>
-                <p className="text-sm mb-5" style={{ color: "#64748B" }}>
-                  {result.totalChecks} checks performed — click any item to expand details
-                </p>
-                <div className="space-y-3">
-                  {result.checks.map((check) => (
-                    <CheckCard key={check.id} check={check} />
-                  ))}
+                <div className="flex items-center justify-between mb-5">
+                  <div>
+                    <h3 className="text-lg font-bold text-white mb-1">Detailed Results</h3>
+                    <p className="text-sm" style={{ color: "#64748B" }}>
+                      {result.totalChecks} checks across {categoryOrder.filter((cat) => result.checks.some((c) => c.category === cat)).length} categories
+                    </p>
+                  </div>
+                  <FilterTabs
+                    active={filter}
+                    onChange={setFilter}
+                    counts={{
+                      all: result.totalChecks,
+                      pass: result.passed,
+                      warning: result.warnings,
+                      fail: result.failed,
+                    }}
+                  />
                 </div>
+
+                {groupedChecks.length > 0 ? (
+                  <div>
+                    {groupedChecks.map(({ category, checks }) => (
+                      <CategoryGroup key={category} category={category} checks={checks} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-sm" style={{ color: "#64748B" }}>
+                      No checks match the selected filter.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -389,7 +576,8 @@ export default function SiteAudit() {
               </div>
               <h3 className="text-base font-semibold text-white">Enter a URL to get started</h3>
               <p className="text-sm text-center max-w-md" style={{ color: "#64748B" }}>
-                Paste any page URL above and we will analyze its on-page SEO health including meta tags, schema markup, heading structure, and image optimization.
+                Paste any page URL above and we will analyze its on-page SEO health across 16 checks including meta
+                tags, schema markup, heading structure, content quality, and keyword optimization.
               </p>
             </div>
           )}

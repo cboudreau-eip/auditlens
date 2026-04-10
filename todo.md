@@ -12,11 +12,11 @@
 - [x] Image alt text audit (all images have descriptive alt attributes)
 
 ## V2 — Content Signals
-- [ ] Twitter Card tags (twitter:card, twitter:title, twitter:description)
-- [ ] Word count / thin content detection (flag under ~300 words)
-- [ ] Keyword presence in title, H1, first paragraph, body
-- [ ] Duplicate content detection
-- [ ] Readability analysis (sentence/paragraph length)
+- [x] Twitter Card tags (twitter:card, twitter:title, twitter:description)
+- [x] Word count / thin content detection (flag under ~300 words)
+- [x] Keyword presence in title, H1, first paragraph, body
+- [x] Content freshness detection (article:modified_time meta tag)
+- [x] Readability analysis (sentence/paragraph length)
 
 ## V3 — Technical & Links
 - [ ] Internal links analysis (count, orphan page detection)
@@ -31,5 +31,9 @@
 - [ ] Hreflang (present if multi-language site)
 
 ## Enhancements (V1 Gaps)
-- [ ] Title keyword detection (compare against user-provided target keyword or extracted primary term)
-- [ ] Image alt text quality check (flag generic alts like 'image', 'photo', filenames, or overly short text)
+- [x] Title keyword detection (compare against user-provided target keyword or extracted primary term)
+- [x] Image alt text quality check (flag generic alts like 'image', 'photo', filenames, or overly short text)
+
+## Backlog (Deferred)
+- [ ] Duplicate content detection (near-duplicate comparison across pages — requires bulk audit mode)
+- [ ] Harden keyword presence scoring logic with deterministic pass/warn/fail criteria
