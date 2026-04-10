@@ -64,3 +64,6 @@
 - [x] Wire up "Robots.txt" in sidebar navigation between Bulk Audit and Competitors
 - [x] Write vitest tests for robots.txt parser and analyzer
 - [x] Add vitest coverage for detectIssues severity classification, calculateScore grading/penalty caps, and analyzeRobotsTxt end-to-end behavior
+
+## Navigation Updates
+- [x] Remove "Backlinks" from sidebar navigation

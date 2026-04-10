@@ -7,7 +7,6 @@
 import {
   LayoutDashboard,
   Key,
-  Link2,
   Search,
   Layers,
   Users,
@@ -22,7 +21,6 @@ import { toast } from "sonner";
 const navItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/" },
   { icon: Key, label: "Keywords", path: "/keywords" },
-  { icon: Link2, label: "Backlinks", path: "/backlinks" },
   { icon: Search, label: "Site Audit", path: "/site-audit" },
   { icon: Layers, label: "Bulk Audit", path: "/bulk-audit" },
   { icon: FileText, label: "Robots.txt", path: "/robots-txt" },
