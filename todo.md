@@ -37,7 +37,7 @@
 ## Backlog (Deferred)
 - [ ] Duplicate content detection (near-duplicate comparison across pages — requires bulk audit mode)
 - [ ] Harden keyword presence scoring logic with deterministic pass/warn/fail criteria
-- [ ] True orphan page detection via sitemap/crawl-based inbound-link graph (requires bulk audit mode)
+- [x] True orphan page detection via sitemap/crawl-based inbound-link graph (requires bulk audit mode)
 - [ ] Implement true LCP measurement via Google PageSpeed Insights API (lab or field data), keeping current HTML speed estimate as a separate advisory check
 
 ## Bulk Audit Mode
@@ -83,3 +83,15 @@
 - [x] Frontend: Export buttons for vercel.json and _redirects formats
 - [x] Wire up "Redirects" in sidebar navigation
 - [x] Write vitest tests for redirect analyzer
+
+## Orphan Page Detector
+- [x] Backend: Crawl sitemap URLs and extract all internal links from each page
+- [x] Backend: Build inbound link graph (map of URL → set of pages linking to it)
+- [x] Backend: Identify orphan pages (0 inbound links) and near-orphan pages (1-2 inbound links)
+- [x] Backend: Return structured results with URL, inbound count, linking pages, and severity
+- [x] Frontend: Orphan Pages page with sitemap URL input and scan trigger
+- [x] Frontend: Loading indicator during crawl (spinner with status message; real-time per-URL progress deferred)
+- [x] Frontend: Summary cards (total pages, orphans, near-orphans)
+- [x] Frontend: Results table with severity badges, inbound link count, expandable details
+- [x] Wire up "Orphan Pages" in sidebar navigation and routes
+- [x] Write vitest tests for orphan page detector

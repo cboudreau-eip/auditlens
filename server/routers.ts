@@ -7,6 +7,7 @@ import { analyzePage } from "./seoAnalyzer";
 import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
 import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
 import { parseRedirectInput, validatePairs, analyzeRedirects, generateVercelConfig, generateNetlifyRedirects } from "./redirectAnalyzer";
+import { detectOrphanPages, detectOrphanPagesFromList } from "./orphanDetector";
 
 export const appRouter = router({
   system: systemRouter,
@@ -117,6 +118,34 @@ export const appRouter = router({
         } else {
           return { content: generateNetlifyRedirects(pairs), filename: "_redirects" };
         }
+      }),
+
+    /** Detect orphan pages from a sitemap URL */
+    detectOrphans: publicProcedure
+      .input(
+        z.object({
+          sitemapUrl: z.string().url(),
+          concurrency: z.number().min(1).max(5).default(3),
+        })
+      )
+      .mutation(async ({ input }) => {
+        return await detectOrphanPages(input.sitemapUrl, input.concurrency);
+      }),
+
+    /** Detect orphan pages from a pasted URL list */
+    detectOrphansFromList: publicProcedure
+      .input(
+        z.object({
+          urls: z.string().min(1),
+          concurrency: z.number().min(1).max(5).default(3),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const urls = parseUrlList(input.urls);
+        if (urls.length === 0) {
+          throw new Error("No valid URLs found in the input. Each line should be a full URL (e.g., https://example.com/page).");
+        }
+        return await detectOrphanPagesFromList(urls, input.concurrency);
       }),
   }),
 });

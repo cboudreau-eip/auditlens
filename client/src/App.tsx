@@ -9,6 +9,7 @@ import SiteAudit from "./pages/SiteAudit";
 import BulkAudit from "./pages/BulkAudit";
 import RobotsTxt from "./pages/RobotsTxt";
 import Redirects from "./pages/Redirects";
+import OrphanPages from "./pages/OrphanPages";
 
 function Router() {
   return (
@@ -18,6 +19,7 @@ function Router() {
       <Route path={"/bulk-audit"} component={BulkAudit} />
       <Route path={"/robots-txt"} component={RobotsTxt} />
       <Route path={"/redirects"} component={Redirects} />
+      <Route path={"/orphan-pages"} component={OrphanPages} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
