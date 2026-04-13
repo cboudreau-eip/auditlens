@@ -12,6 +12,7 @@ import Redirects from "./pages/Redirects";
 import OrphanPages from "./pages/OrphanPages";
 import OrphanScan from "./pages/OrphanScan";
 import OrphanProject from "./pages/OrphanProject";
+import DuplicateContent from "./pages/DuplicateContent";
 
 function Router() {
   return (
@@ -24,6 +25,7 @@ function Router() {
       <Route path={"/orphan-pages"} component={OrphanPages} />
       <Route path={"/orphan-pages/scan"} component={OrphanScan} />
       <Route path={"/orphan-pages/project/:id"} component={OrphanProject} />
+      <Route path={"/duplicates"} component={DuplicateContent} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

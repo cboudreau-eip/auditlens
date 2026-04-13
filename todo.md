@@ -35,7 +35,7 @@
 - [x] Image alt text quality check (flag generic alts like 'image', 'photo', filenames, or overly short text)
 
 ## Backlog (Deferred)
-- [ ] Duplicate content detection (near-duplicate comparison across pages — requires bulk audit mode)
+- [x] Duplicate content detection (near-duplicate comparison across pages — requires bulk audit mode)
 - [ ] Harden keyword presence scoring logic with deterministic pass/warn/fail criteria
 - [x] True orphan page detection via sitemap/crawl-based inbound-link graph (requires bulk audit mode)
 - [ ] Implement true LCP measurement via Google PageSpeed Insights API (lab or field data), keeping current HTML speed estimate as a separate advisory check
@@ -124,3 +124,17 @@
 - [x] Frontend: Export dropdown on OrphanScan results page (PDF + XLSX options with loading states)
 - [x] Frontend: Export dropdown on OrphanProject detail page (conditional on scan results)
 - [x] Write vitest tests for export generation logic (10 tests — PDF/XLSX format validation, content verification, edge cases)
+
+## Duplicate Content Detector
+- [x] Backend: Text extraction — strip HTML tags, scripts, styles, nav/footer boilerplate to get main body text
+- [x] Backend: Shingling — generate n-gram shingles (e.g., 5-word windows) from extracted text
+- [x] Backend: Similarity scoring — compute Jaccard similarity between shingle sets for all page pairs
+- [x] Backend: Cluster near-duplicates — group pages with similarity above threshold (e.g., ≥70%)
+- [x] Backend: Return structured results (duplicate groups, similarity scores, page pairs, severity levels)
+- [x] Backend: tRPC procedures — accept sitemap URL or URL list, crawl pages, run duplicate analysis
+- [x] Frontend: Duplicate Content page with sitemap URL or paste URLs input
+- [x] Frontend: Summary cards (total pages scanned, duplicate groups found, unique pages)
+- [x] Frontend: Duplicate groups list — expandable cards showing grouped pages with similarity percentages
+- [x] Frontend: Side-by-side text comparison view for any two pages in a group
+- [x] Wire up "Duplicates" in sidebar navigation and routes
+- [x] Write vitest tests for text extraction, shingling, similarity scoring, and clustering

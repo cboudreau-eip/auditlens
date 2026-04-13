@@ -9,6 +9,7 @@ import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
 import { parseRedirectInput, validatePairs, analyzeRedirects, generateVercelConfig, generateNetlifyRedirects } from "./redirectAnalyzer";
 import { detectOrphanPages, detectOrphanPagesFromList } from "./orphanDetector";
 import { generateOrphanPDF, generateOrphanXLSX } from "./orphanExport";
+import { detectDuplicates, detectDuplicatesFromSitemap, detectDuplicatesFromList, getPageTexts } from "./duplicateDetector";
 import {
   listSitemapProjects,
   getSitemapProject,
@@ -243,6 +244,27 @@ export const appRouter = router({
       .mutation(async ({ input }) => {
         const buffer = await generateOrphanXLSX(input.analysis, input.projectName);
         return { base64: buffer.toString("base64"), filename: `orphan-report-${Date.now()}.xlsx` };
+      }),
+
+    /** Detect duplicate content from a sitemap URL */
+    detectDuplicatesFromSitemap: publicProcedure
+      .input(z.object({ sitemapUrl: z.string().url() }))
+      .mutation(async ({ input }) => {
+        return await detectDuplicatesFromSitemap(input.sitemapUrl);
+      }),
+
+    /** Detect duplicate content from a pasted URL list */
+    detectDuplicatesFromList: publicProcedure
+      .input(z.object({ urls: z.string().min(1) }))
+      .mutation(async ({ input }) => {
+        return await detectDuplicatesFromList(input.urls);
+      }),
+
+    /** Get page texts for side-by-side comparison */
+    comparePageTexts: publicProcedure
+      .input(z.object({ urlA: z.string().url(), urlB: z.string().url() }))
+      .mutation(async ({ input }) => {
+        return await getPageTexts(input.urlA, input.urlB);
       }),
   }),
 });
