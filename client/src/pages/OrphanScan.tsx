@@ -27,6 +27,7 @@ import {
   File,
 } from "lucide-react";
 import { toast } from "sonner";
+import LoadFromProject from "@/components/LoadFromProject";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -271,8 +272,9 @@ export default function OrphanScan() {
             className="rounded-2xl p-6 mb-7"
             style={{ background: "#111A2E", border: "1px solid rgba(0,240,255,0.08)" }}
           >
-            {/* Mode toggle */}
-            <div className="flex items-center gap-3 mb-5">
+            {/* Mode toggle + Load from Project */}
+            <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-3">
               <button
                 onClick={() => setInputMode("sitemap")}
                 className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
@@ -295,6 +297,18 @@ export default function OrphanScan() {
               >
                 <FileText size={14} /> Paste URLs
               </button>
+            </div>
+            <LoadFromProject
+              onSelect={(sitemap) => {
+                if (sitemap.type === "sitemap_url") {
+                  setInputMode("sitemap");
+                  setSitemapUrl(sitemap.content);
+                } else {
+                  setInputMode("paste");
+                  setUrlListText(sitemap.content);
+                }
+              }}
+            />
             </div>
 
             {inputMode === "sitemap" ? (

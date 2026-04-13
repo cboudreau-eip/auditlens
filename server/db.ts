@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, InsertSitemapProject, SitemapProject, users, sitemapProjects } from "../drizzle/schema";
+import {
+  InsertUser, InsertSitemapProject, SitemapProject, users, sitemapProjects,
+  projects, projectSitemaps,
+  type Project, type InsertProject,
+  type ProjectSitemap, type InsertProjectSitemap,
+} from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -128,4 +133,93 @@ export async function deleteSitemapProject(id: number): Promise<void> {
   const db = await getDb();
   if (!db) throw new Error('Database not available');
   await db.delete(sitemapProjects).where(eq(sitemapProjects.id, id));
+}
+
+/* ------------------------------------------------------------------ */
+/*  Projects Hub                                                       */
+/* ------------------------------------------------------------------ */
+
+export async function listProjects(): Promise<Project[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(projects).orderBy(projects.updatedAt);
+}
+
+export async function getProject(id: number): Promise<Project | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
+  return rows[0];
+}
+
+export async function createProject(data: { name: string; description?: string | null }): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  const result = await db.insert(projects).values(data);
+  return (result as any)[0]?.insertId ?? 0;
+}
+
+export async function updateProject(
+  id: number,
+  data: Partial<Pick<Project, 'name' | 'description'>>
+): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.update(projects).set(data).where(eq(projects.id, id));
+}
+
+export async function deleteProject(id: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  // Delete all sitemaps belonging to this project first
+  await db.delete(projectSitemaps).where(eq(projectSitemaps.projectId, id));
+  await db.delete(projects).where(eq(projects.id, id));
+}
+
+/* ------------------------------------------------------------------ */
+/*  Project Sitemaps                                                   */
+/* ------------------------------------------------------------------ */
+
+export async function listProjectSitemaps(projectId: number): Promise<ProjectSitemap[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(projectSitemaps).where(eq(projectSitemaps.projectId, projectId)).orderBy(projectSitemaps.updatedAt);
+}
+
+export async function listAllProjectSitemaps(): Promise<(ProjectSitemap & { projectName: string })[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const allProjects = await db.select().from(projects);
+  const allSitemaps = await db.select().from(projectSitemaps);
+  const projectMap = new Map(allProjects.map(p => [p.id, p.name]));
+  return allSitemaps.map(s => ({ ...s, projectName: projectMap.get(s.projectId) ?? 'Unknown' }));
+}
+
+export async function getProjectSitemap(id: number): Promise<ProjectSitemap | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(projectSitemaps).where(eq(projectSitemaps.id, id)).limit(1);
+  return rows[0];
+}
+
+export async function createProjectSitemap(data: { projectId: number; name: string; type: 'sitemap_url' | 'url_list'; content: string }): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  const result = await db.insert(projectSitemaps).values(data);
+  return (result as any)[0]?.insertId ?? 0;
+}
+
+export async function updateProjectSitemap(
+  id: number,
+  data: Partial<Pick<ProjectSitemap, 'name' | 'content' | 'type'>>
+): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.update(projectSitemaps).set(data).where(eq(projectSitemaps.id, id));
+}
+
+export async function deleteProjectSitemap(id: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.delete(projectSitemaps).where(eq(projectSitemaps.id, id));
 }

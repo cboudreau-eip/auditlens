@@ -45,3 +45,33 @@ export const sitemapProjects = mysqlTable("sitemapProjects", {
 
 export type SitemapProject = typeof sitemapProjects.$inferSelect;
 export type InsertSitemapProject = typeof sitemapProjects.$inferInsert;
+
+/* ------------------------------------------------------------------ */
+/*  Projects Hub                                                       */
+/* ------------------------------------------------------------------ */
+
+export const projects = mysqlTable("projects", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Project = typeof projects.$inferSelect;
+export type InsertProject = typeof projects.$inferInsert;
+
+export const projectSitemaps = mysqlTable("projectSitemaps", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  /** 'sitemap_url' = single sitemap URL, 'url_list' = newline-separated URL list */
+  type: mysqlEnum("type", ["sitemap_url", "url_list"]).notNull(),
+  /** The sitemap URL or newline-separated URL list content */
+  content: text("content").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ProjectSitemap = typeof projectSitemaps.$inferSelect;
+export type InsertProjectSitemap = typeof projectSitemaps.$inferInsert;

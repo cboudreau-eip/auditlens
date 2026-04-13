@@ -16,10 +16,122 @@ import {
   createSitemapProject,
   updateSitemapProject,
   deleteSitemapProject,
+  listProjects,
+  getProject,
+  createProject,
+  updateProject,
+  deleteProject,
+  listProjectSitemaps,
+  listAllProjectSitemaps,
+  getProjectSitemap,
+  createProjectSitemap,
+  updateProjectSitemap,
+  deleteProjectSitemap,
 } from "./db";
+
+const projectRouter = router({
+  /** List all projects */
+  list: publicProcedure.query(async () => {
+    return await listProjects();
+  }),
+
+  /** Get a single project by ID */
+  get: publicProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .query(async ({ input }) => {
+      return await getProject(input.id);
+    }),
+
+  /** Create a new project */
+  create: publicProcedure
+    .input(z.object({
+      name: z.string().min(1).max(255),
+      description: z.string().max(1000).optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const id = await createProject(input);
+      return { id };
+    }),
+
+  /** Update a project's name and/or description */
+  update: publicProcedure
+    .input(z.object({
+      id: z.number().int().positive(),
+      name: z.string().min(1).max(255).optional(),
+      description: z.string().max(1000).nullable().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const { id, ...data } = input;
+      await updateProject(id, data);
+      return { success: true };
+    }),
+
+  /** Delete a project and all its sitemaps */
+  delete: publicProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ input }) => {
+      await deleteProject(input.id);
+      return { success: true };
+    }),
+
+  /** List sitemaps for a specific project */
+  listSitemaps: publicProcedure
+    .input(z.object({ projectId: z.number().int().positive() }))
+    .query(async ({ input }) => {
+      return await listProjectSitemaps(input.projectId);
+    }),
+
+  /** List all sitemaps across all projects (for Load from Project dropdown) */
+  listAllSitemaps: publicProcedure.query(async () => {
+    return await listAllProjectSitemaps();
+  }),
+
+  /** Get a single sitemap by ID */
+  getSitemap: publicProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .query(async ({ input }) => {
+      return await getProjectSitemap(input.id);
+    }),
+
+  /** Create a new sitemap in a project */
+  createSitemap: publicProcedure
+    .input(z.object({
+      projectId: z.number().int().positive(),
+      name: z.string().min(1).max(255),
+      type: z.enum(["sitemap_url", "url_list"]),
+      content: z.string().min(1),
+    }))
+    .mutation(async ({ input }) => {
+      const id = await createProjectSitemap(input);
+      return { id };
+    }),
+
+  /** Update a sitemap's name, content, or type */
+  updateSitemap: publicProcedure
+    .input(z.object({
+      id: z.number().int().positive(),
+      name: z.string().min(1).max(255).optional(),
+      content: z.string().min(1).optional(),
+      type: z.enum(["sitemap_url", "url_list"]).optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const { id, ...data } = input;
+      await updateProjectSitemap(id, data);
+      return { success: true };
+    }),
+
+  /** Delete a sitemap */
+  deleteSitemap: publicProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ input }) => {
+      await deleteProjectSitemap(input.id);
+      return { success: true };
+    }),
+});
 
 export const appRouter = router({
   system: systemRouter,
+  project: projectRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {

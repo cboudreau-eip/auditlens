@@ -22,6 +22,7 @@ import {
   ListFilter,
   ExternalLink,
 } from "lucide-react";
+import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
 
 type InputMode = "sitemap" | "urllist";
 type SortField = "url" | "overallScore" | "passed" | "warnings" | "failed";
@@ -265,8 +266,9 @@ export default function BulkAudit() {
           className="rounded-xl p-6"
           style={{ background: "#131B2E", border: "1px solid rgba(0,240,255,0.08)" }}
         >
-          {/* Mode Tabs */}
-          <div className="flex gap-2 mb-5">
+          {/* Mode Tabs + Load from Project */}
+          <div className="flex items-center justify-between mb-5">
+          <div className="flex gap-2">
             <button
               onClick={() => setInputMode("sitemap")}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all"
@@ -290,6 +292,18 @@ export default function BulkAudit() {
               <FileText size={16} /> Paste URLs
             </button>
           </div>
+          <LoadFromProject
+            onSelect={(sitemap) => {
+              if (sitemap.type === "sitemap_url") {
+                setInputMode("sitemap");
+                setSitemapUrl(sitemap.content);
+              } else {
+                setInputMode("urllist");
+                setUrlListText(sitemap.content);
+              }
+            }}
+          />
+        </div>
 
           {inputMode === "sitemap" ? (
             <div className="flex gap-3">

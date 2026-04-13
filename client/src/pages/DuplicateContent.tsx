@@ -8,6 +8,7 @@ import {
   AlertTriangle, CheckCircle2, FileWarning, Globe,
   ArrowLeftRight, ExternalLink,
 } from "lucide-react";
+import LoadFromProject from "@/components/LoadFromProject";
 
 /* ─── Types (mirror backend) ──────────────────────────────── */
 type DuplicateSeverity = "exact" | "near-duplicate" | "similar" | "unique";
@@ -237,22 +238,35 @@ export default function DuplicateContent() {
         className="rounded-2xl p-6 mb-6"
         style={{ background: "#111A2E", border: "1px solid rgba(0,240,255,0.08)" }}
       >
-        {/* Tabs */}
-        <div className="flex gap-2 mb-5">
-          {(["sitemap", "urls"] as const).map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setInputMode(mode)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors"
-              style={{
-                background: inputMode === mode ? "rgba(0,240,255,0.1)" : "rgba(139,149,165,0.06)",
-                color: inputMode === mode ? "#00F0FF" : "#6B7280",
-                border: `1px solid ${inputMode === mode ? "rgba(0,240,255,0.2)" : "transparent"}`,
-              }}
-            >
-              {mode === "sitemap" ? <><Globe size={14} /> Sitemap URL</> : <><Search size={14} /> Paste URLs</>}
-            </button>
-          ))}
+        {/* Tabs + Load from Project */}
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex gap-2">
+            {(["sitemap", "urls"] as const).map((mode) => (
+              <button
+                key={mode}
+                onClick={() => setInputMode(mode)}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+                style={{
+                  background: inputMode === mode ? "rgba(0,240,255,0.1)" : "rgba(139,149,165,0.06)",
+                  color: inputMode === mode ? "#00F0FF" : "#6B7280",
+                  border: `1px solid ${inputMode === mode ? "rgba(0,240,255,0.2)" : "transparent"}`,
+                }}
+              >
+                {mode === "sitemap" ? <><Globe size={14} /> Sitemap URL</> : <><Search size={14} /> Paste URLs</>}
+              </button>
+            ))}
+          </div>
+          <LoadFromProject
+            onSelect={(sitemap) => {
+              if (sitemap.type === "sitemap_url") {
+                setInputMode("sitemap");
+                setSitemapUrl(sitemap.content);
+              } else {
+                setInputMode("urls");
+                setUrlText(sitemap.content);
+              }
+            }}
+          />
         </div>
 
         {/* Input */}

@@ -138,3 +138,20 @@
 - [x] Frontend: Side-by-side text comparison view for any two pages in a group
 - [x] Wire up "Duplicates" in sidebar navigation and routes
 - [x] Write vitest tests for text extraction, shingling, similarity scoring, and clustering
+
+## Projects Hub (Centralized Sitemap Management)
+- [x] DB: Create projects table (id, name, description, createdAt, updatedAt)
+- [x] DB: Create projectSitemaps table (id, projectId, name, type: sitemap_url|url_list, content, createdAt)
+- [ ] DB: Migration script to move existing sitemapProjects into new projects/projectSitemaps tables (deferred — old system still works alongside new one)
+- [x] Backend: tRPC CRUD for projects (list, create, update, delete)
+- [x] Backend: tRPC CRUD for projectSitemaps (list by project, create, update, delete)
+- [x] Frontend: /projects landing page — project cards grid with name, sitemap count, created date, + New Project CTA
+- [x] Frontend: /projects/:id detail page — project info, list of sitemaps with edit/delete, add sitemap form
+- [x] Frontend: Reusable "Load from Project" dropdown component (select project → select sitemap → auto-fill)
+- [x] Integrate "Load from Project" into Bulk Audit scan form
+- [x] Integrate "Load from Project" into Orphan Pages scan form
+- [x] Integrate "Load from Project" into Duplicate Content scan form
+- [x] Wire up /projects and /projects/:id routes in App.tsx
+- [x] Add "Projects" to sidebar navigation
+- [x] Update Orphan Pages to work with new projects system (keep backward compat with old saved sitemaps)
+- [x] Write vitest tests for projects and projectSitemaps CRUD
