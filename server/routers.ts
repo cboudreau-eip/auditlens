@@ -8,6 +8,7 @@ import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
 import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
 import { parseRedirectInput, validatePairs, analyzeRedirects, generateVercelConfig, generateNetlifyRedirects } from "./redirectAnalyzer";
 import { detectOrphanPages, detectOrphanPagesFromList } from "./orphanDetector";
+import { generateOrphanPDF, generateOrphanXLSX } from "./orphanExport";
 import {
   listSitemapProjects,
   getSitemapProject,
@@ -216,6 +217,32 @@ export const appRouter = router({
       .mutation(async ({ input }) => {
         await deleteSitemapProject(input.id);
         return { success: true };
+      }),
+
+    /** Export orphan analysis as PDF (returns base64) */
+    exportOrphanPDF: publicProcedure
+      .input(
+        z.object({
+          analysis: z.any(),
+          projectName: z.string().optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const buffer = await generateOrphanPDF(input.analysis, input.projectName);
+        return { base64: buffer.toString("base64"), filename: `orphan-report-${Date.now()}.pdf` };
+      }),
+
+    /** Export orphan analysis as XLSX (returns base64) */
+    exportOrphanXLSX: publicProcedure
+      .input(
+        z.object({
+          analysis: z.any(),
+          projectName: z.string().optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const buffer = await generateOrphanXLSX(input.analysis, input.projectName);
+        return { base64: buffer.toString("base64"), filename: `orphan-report-${Date.now()}.xlsx` };
       }),
   }),
 });

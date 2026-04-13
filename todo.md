@@ -117,3 +117,10 @@
 - [x] /orphan-pages/project/:id: project detail page — last results, re-scan, edit URLs, rename, delete
 - [x] Update App.tsx routes for all three pages
 - [x] Sidebar "Orphan Pages" link goes to /orphan-pages landing page
+
+## Orphan Pages Export (PDF + XLSX)
+- [x] Backend: PDF export endpoint — generate a styled PDF report with summary cards, severity breakdown, sorted results table, orphan/weak detail sections
+- [x] Backend: XLSX export endpoint — generate formatted spreadsheet with Summary, Results (auto-filter, frozen header), and Orphan URLs sheets
+- [x] Frontend: Export dropdown on OrphanScan results page (PDF + XLSX options with loading states)
+- [x] Frontend: Export dropdown on OrphanProject detail page (conditional on scan results)
+- [x] Write vitest tests for export generation logic (10 tests — PDF/XLSX format validation, content verification, edge cases)

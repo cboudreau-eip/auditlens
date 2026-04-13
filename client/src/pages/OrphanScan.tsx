@@ -22,6 +22,9 @@ import {
   FileText,
   Save,
   ArrowUpRight,
+  Download,
+  FileSpreadsheet,
+  File,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -90,6 +93,9 @@ export default function OrphanScan() {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [projectName, setProjectName] = useState("");
 
+  /* Export dropdown */
+  const [showExportMenu, setShowExportMenu] = useState(false);
+
   /* ── tRPC mutations ─────────────────────────────────────────────── */
   const scanSitemapMut = trpc.seo.detectOrphans.useMutation({
     onSuccess: (data: unknown) => setAnalysis(data as OrphanAnalysis),
@@ -124,6 +130,48 @@ export default function OrphanScan() {
   });
 
   const updateStatsMut = trpc.seo.updateSitemapProjectStats.useMutation();
+
+  const exportPDFMut = trpc.seo.exportOrphanPDF.useMutation({
+    onSuccess: (data) => {
+      downloadBase64(data.base64, data.filename, "application/pdf");
+      toast.success("PDF downloaded");
+      setShowExportMenu(false);
+    },
+    onError: (e) => toast.error(`Export failed: ${e.message}`),
+  });
+
+  const exportXLSXMut = trpc.seo.exportOrphanXLSX.useMutation({
+    onSuccess: (data) => {
+      downloadBase64(data.base64, data.filename, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      toast.success("XLSX downloaded");
+      setShowExportMenu(false);
+    },
+    onError: (e) => toast.error(`Export failed: ${e.message}`),
+  });
+
+  /* ── Download helper ────────────────────────────────────────────── */
+  const downloadBase64 = (b64: string, filename: string, mime: string) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportPDF = () => {
+    if (!analysis) return;
+    exportPDFMut.mutate({ analysis });
+  };
+
+  const handleExportXLSX = () => {
+    if (!analysis) return;
+    exportXLSXMut.mutate({ analysis });
+  };
 
   /* ── Handlers ───────────────────────────────────────────────────── */
   const handleScan = () => {
@@ -334,14 +382,53 @@ export default function OrphanScan() {
                     </div>
                   ))}
                 </div>
-                <button
-                  onClick={() => { setProjectName(""); setShowSaveModal(true); }}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold shrink-0 transition-all hover:brightness-110"
-                  style={{ background: "rgba(0,229,160,0.12)", color: "#00E5A0", border: "1px solid rgba(0,229,160,0.25)" }}
-                >
-                  <Save size={15} />
-                  Save as Project
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {/* Export dropdown */}
+                  <div className="relative">
+                    <button
+                      onClick={() => setShowExportMenu(!showExportMenu)}
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
+                      style={{ background: "rgba(0,240,255,0.1)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.2)" }}
+                    >
+                      <Download size={15} />
+                      Export
+                      <ChevronDown size={13} />
+                    </button>
+                    {showExportMenu && (
+                      <div
+                        className="absolute right-0 mt-2 w-48 rounded-xl py-2 z-50 shadow-xl"
+                        style={{ background: "#1A2340", border: "1px solid rgba(0,240,255,0.15)" }}
+                      >
+                        <button
+                          onClick={handleExportPDF}
+                          disabled={exportPDFMut.isPending}
+                          className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-left hover:bg-white/5 transition-colors disabled:opacity-50"
+                          style={{ color: "#E0E6ED" }}
+                        >
+                          {exportPDFMut.isPending ? <Loader2 size={15} className="animate-spin" style={{ color: "#FF6B6B" }} /> : <File size={15} style={{ color: "#FF6B6B" }} />}
+                          Export as PDF
+                        </button>
+                        <button
+                          onClick={handleExportXLSX}
+                          disabled={exportXLSXMut.isPending}
+                          className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-left hover:bg-white/5 transition-colors disabled:opacity-50"
+                          style={{ color: "#E0E6ED" }}
+                        >
+                          {exportXLSXMut.isPending ? <Loader2 size={15} className="animate-spin" style={{ color: "#10B981" }} /> : <FileSpreadsheet size={15} style={{ color: "#10B981" }} />}
+                          Export as XLSX
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => { setProjectName(""); setShowSaveModal(true); }}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all hover:brightness-110"
+                    style={{ background: "rgba(0,229,160,0.12)", color: "#00E5A0", border: "1px solid rgba(0,229,160,0.25)" }}
+                  >
+                    <Save size={15} />
+                    Save as Project
+                  </button>
+                </div>
               </div>
 
               {/* Filter + search bar */}

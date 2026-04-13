@@ -28,6 +28,9 @@ import {
   X,
   ArrowUpRight,
   Clock,
+  Download,
+  FileSpreadsheet,
+  File,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -116,6 +119,9 @@ export default function OrphanProject() {
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameVal, setRenameVal] = useState("");
 
+  /* Export dropdown */
+  const [showExportMenu, setShowExportMenu] = useState(false);
+
   /* Filter / sort */
   const [filterSeverity, setFilterSeverity] = useState<OrphanSeverity | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -158,6 +164,24 @@ export default function OrphanProject() {
 
   const updateStatsMut = trpc.seo.updateSitemapProjectStats.useMutation();
 
+  const exportPDFMut = trpc.seo.exportOrphanPDF.useMutation({
+    onSuccess: (data) => {
+      downloadBase64(data.base64, data.filename, "application/pdf");
+      toast.success("PDF downloaded");
+      setShowExportMenu(false);
+    },
+    onError: (e) => toast.error(`Export failed: ${e.message}`),
+  });
+
+  const exportXLSXMut = trpc.seo.exportOrphanXLSX.useMutation({
+    onSuccess: (data) => {
+      downloadBase64(data.base64, data.filename, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      toast.success("XLSX downloaded");
+      setShowExportMenu(false);
+    },
+    onError: (e) => toast.error(`Export failed: ${e.message}`),
+  });
+
   const updateContentMut = trpc.seo.updateSitemapProject.useMutation({
     onSuccess: () => {
       utils.seo.listSitemapProjects.invalidate();
@@ -183,6 +207,30 @@ export default function OrphanProject() {
     },
     onError: (e) => toast.error(e.message),
   });
+
+  /* ── Download helper ────────────────────────────────────────────── */
+  const downloadBase64 = (b64: string, filename: string, mime: string) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportPDF = () => {
+    if (!analysis) return;
+    exportPDFMut.mutate({ analysis, projectName: project?.name });
+  };
+
+  const handleExportXLSX = () => {
+    if (!analysis) return;
+    exportXLSXMut.mutate({ analysis, projectName: project?.name });
+  };
 
   /* ── Handlers ───────────────────────────────────────────────────── */
   const handleRescan = () => {
@@ -352,6 +400,45 @@ export default function OrphanProject() {
 
             {/* Action buttons */}
             <div className="flex items-center gap-2 shrink-0">
+              {/* Export dropdown — only visible when scan results exist */}
+              {analysis && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowExportMenu(!showExportMenu)}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+                    style={{ background: "rgba(0,240,255,0.1)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.2)" }}
+                  >
+                    <Download size={14} />
+                    Export
+                    <ChevronDown size={13} />
+                  </button>
+                  {showExportMenu && (
+                    <div
+                      className="absolute right-0 mt-2 w-48 rounded-xl py-2 z-50 shadow-xl"
+                      style={{ background: "#1A2340", border: "1px solid rgba(0,240,255,0.15)" }}
+                    >
+                      <button
+                        onClick={handleExportPDF}
+                        disabled={exportPDFMut.isPending}
+                        className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-left hover:bg-white/5 transition-colors disabled:opacity-50"
+                        style={{ color: "#E0E6ED" }}
+                      >
+                        {exportPDFMut.isPending ? <Loader2 size={15} className="animate-spin" style={{ color: "#FF6B6B" }} /> : <File size={15} style={{ color: "#FF6B6B" }} />}
+                        Export as PDF
+                      </button>
+                      <button
+                        onClick={handleExportXLSX}
+                        disabled={exportXLSXMut.isPending}
+                        className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-left hover:bg-white/5 transition-colors disabled:opacity-50"
+                        style={{ color: "#E0E6ED" }}
+                      >
+                        {exportXLSXMut.isPending ? <Loader2 size={15} className="animate-spin" style={{ color: "#10B981" }} /> : <FileSpreadsheet size={15} style={{ color: "#10B981" }} />}
+                        Export as XLSX
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
               <button
                 onClick={() => { setEditContent(project.content); setIsEditing(!isEditing); }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors"
@@ -439,6 +526,13 @@ export default function OrphanProject() {
 
           {/* Last scan summary (from project stats, shown before a live scan) */}
           {!analysis && !isScanning && project.lastScannedAt && (
+            <>
+            <div className="flex items-center gap-2 mb-4 px-1">
+              <AlertTriangle size={13} style={{ color: "#FFB84D" }} />
+              <p className="text-xs" style={{ color: "#6B7280" }}>
+                Run a re-scan to view full results and enable export.
+              </p>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
               {[
                 { label: "Total Pages", value: project.lastTotalPages ?? 0, color: "#00F0FF", bg: "rgba(0,240,255,0.08)" },
@@ -452,6 +546,7 @@ export default function OrphanProject() {
                 </div>
               ))}
             </div>
+            </>
           )}
 
           {/* No scan yet prompt */}
