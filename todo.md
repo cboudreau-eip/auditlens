@@ -110,3 +110,10 @@
 - [x] Frontend: Delete project with confirmation
 - [x] Frontend: Project card shows name, type badge, last scanned date, orphan/total counts
 - [x] Write vitest tests for sitemapProject CRUD procedures
+
+## Orphan Pages Restructure (Landing + Scan Pages)
+- [x] /orphan-pages landing page: full-width project cards grid, "New Scan" CTA button, empty state
+- [x] /orphan-pages/scan: new scan form (sitemap URL or paste URLs), results table, save to project
+- [x] /orphan-pages/project/:id: project detail page — last results, re-scan, edit URLs, rename, delete
+- [x] Update App.tsx routes for all three pages
+- [x] Sidebar "Orphan Pages" link goes to /orphan-pages landing page

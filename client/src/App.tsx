@@ -10,6 +10,8 @@ import BulkAudit from "./pages/BulkAudit";
 import RobotsTxt from "./pages/RobotsTxt";
 import Redirects from "./pages/Redirects";
 import OrphanPages from "./pages/OrphanPages";
+import OrphanScan from "./pages/OrphanScan";
+import OrphanProject from "./pages/OrphanProject";
 
 function Router() {
   return (
@@ -20,6 +22,8 @@ function Router() {
       <Route path={"/robots-txt"} component={RobotsTxt} />
       <Route path={"/redirects"} component={Redirects} />
       <Route path={"/orphan-pages"} component={OrphanPages} />
+      <Route path={"/orphan-pages/scan"} component={OrphanScan} />
+      <Route path={"/orphan-pages/project/:id"} component={OrphanProject} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
