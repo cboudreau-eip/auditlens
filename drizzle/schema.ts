@@ -75,3 +75,33 @@ export const projectSitemaps = mysqlTable("projectSitemaps", {
 
 export type ProjectSitemap = typeof projectSitemaps.$inferSelect;
 export type InsertProjectSitemap = typeof projectSitemaps.$inferInsert;
+
+/* ------------------------------------------------------------------ */
+/*  Audit History — persists scan results for dashboard & trends       */
+/* ------------------------------------------------------------------ */
+
+export const auditHistory = mysqlTable("auditHistory", {
+  id: int("id").autoincrement().primaryKey(),
+  /** Which tool produced this record */
+  toolType: mysqlEnum("toolType", ["site_audit", "bulk_audit", "orphan_scan", "redirect_check", "duplicate_scan"]).notNull(),
+  /** Optional link to a project */
+  projectId: int("projectId"),
+  /** The primary URL or sitemap URL scanned */
+  targetUrl: text("targetUrl"),
+  /** Overall score (0-100) if applicable */
+  score: int("score"),
+  /** Total pages/URLs involved in the scan */
+  totalPages: int("totalPages"),
+  /** Count of errors/critical issues found */
+  errorCount: int("errorCount"),
+  /** Count of warnings found */
+  warningCount: int("warningCount"),
+  /** Count of passed checks */
+  passedCount: int("passedCount"),
+  /** JSON blob for tool-specific summary data */
+  metadata: text("metadata"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AuditHistory = typeof auditHistory.$inferSelect;
+export type InsertAuditHistory = typeof auditHistory.$inferInsert;

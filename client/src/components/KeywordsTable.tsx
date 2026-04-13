@@ -1,145 +1,170 @@
 /**
- * NeonSEO Top Performing Keywords Table
- * Design: Table with keyword+URL, position badge, change indicator, volume, action menu
- * Header: "Top Performing Keywords" + Filter/Export buttons
+ * NeonSEO Recent Activity Table
+ * Shows recent audit history from real data
  */
-import { SlidersHorizontal, Download, MoreHorizontal, ArrowUp, ArrowDown, Minus } from "lucide-react";
+import { ExternalLink, Search, GitCompare, Unlink, Copy, ArrowRight } from "lucide-react";
+import { Link } from "wouter";
 
-interface Keyword {
-  keyword: string;
-  url: string;
-  position: number;
-  positionColor: string;
-  positionBg: string;
-  change: number;
-  volume: string;
+interface AuditRecord {
+  id: number;
+  toolType: string;
+  targetUrl: string | null;
+  score: number | null;
+  totalPages: number | null;
+  errorCount: number | null;
+  warningCount: number | null;
+  passedCount: number | null;
+  createdAt: string | Date;
 }
 
-const keywords: Keyword[] = [
-  {
-    keyword: "best cyberdeck 2024",
-    url: "neonlabs.ai/blog/cyberdecks",
-    position: 1,
-    positionColor: '#00E5FF',
-    positionBg: 'rgba(0, 229, 255, 0.15)',
-    change: 2,
-    volume: "12,500",
-  },
-  {
-    keyword: "neon ui design system",
-    url: "neonlabs.ai/tools/ui-kit",
-    position: 3,
-    positionColor: '#A78BFA',
-    positionBg: 'rgba(167, 139, 250, 0.15)',
-    change: 0,
-    volume: "8,900",
-  },
-  {
-    keyword: "futuristic analytics dashboard",
-    url: "neonlabs.ai/gallery/dashboards",
-    position: 7,
-    positionColor: '#F472B6',
-    positionBg: 'rgba(244, 114, 182, 0.15)',
-    change: -1,
-    volume: "45,000",
-  },
-];
-
-function ChangeIndicator({ change }: { change: number }) {
-  if (change > 0) {
-    return (
-      <span className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: '#34D399' }}>
-        <ArrowUp size={14} strokeWidth={2.5} />
-        {change}
-      </span>
-    );
-  }
-  if (change < 0) {
-    return (
-      <span className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: '#F87171' }}>
-        <ArrowDown size={14} strokeWidth={2.5} />
-        {Math.abs(change)}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#64748B]">
-      <Minus size={14} strokeWidth={2.5} />
-      0
-    </span>
-  );
+interface RecentActivityProps {
+  audits: AuditRecord[];
+  loading?: boolean;
 }
 
-export default function KeywordsTable() {
+const toolConfig: Record<string, { label: string; color: string; bg: string; icon: typeof Search; link: string }> = {
+  site_audit: { label: 'Site Audit', color: '#00E5FF', bg: 'rgba(0, 229, 255, 0.15)', icon: Search, link: '/site-audit' },
+  bulk_audit: { label: 'Bulk Audit', color: '#E879F9', bg: 'rgba(232, 121, 249, 0.15)', icon: ExternalLink, link: '/bulk-audit' },
+  orphan_scan: { label: 'Orphan Scan', color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.15)', icon: Unlink, link: '/orphan-pages' },
+  redirect_check: { label: 'Redirect Check', color: '#34D399', bg: 'rgba(52, 211, 153, 0.15)', icon: ArrowRight, link: '/redirects' },
+  duplicate_scan: { label: 'Duplicate Scan', color: '#F472B6', bg: 'rgba(244, 114, 182, 0.15)', icon: Copy, link: '/duplicates' },
+};
+
+function truncateUrl(url: string, max = 45): string {
+  if (url.length <= max) return url;
+  return url.slice(0, max) + '...';
+}
+
+function formatDate(date: string | Date): string {
+  const d = new Date(date);
+  const now = new Date();
+  const diffMs = now.getTime() - d.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export default function RecentActivity({ audits, loading }: RecentActivityProps) {
+  if (loading) {
+    return (
+      <div className="card-dark p-6">
+        <div className="h-5 w-40 bg-white/[0.06] rounded mb-6 animate-pulse" />
+        {[1, 2, 3].map(i => (
+          <div key={i} className="flex items-center gap-4 py-4 border-b border-white/[0.04]">
+            <div className="w-8 h-8 rounded-lg bg-white/[0.04] animate-pulse" />
+            <div className="flex-1">
+              <div className="h-4 w-48 bg-white/[0.06] rounded mb-2 animate-pulse" />
+              <div className="h-3 w-32 bg-white/[0.04] rounded animate-pulse" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (audits.length === 0) {
+    return (
+      <div className="card-dark p-6">
+        <h3 className="text-lg font-bold text-white mb-6">Recent Activity</h3>
+        <div className="py-12 text-center">
+          <Search size={32} className="mx-auto mb-3 text-[#475569]" />
+          <p className="text-[#64748B] text-sm">No scans recorded yet</p>
+          <p className="text-[#475569] text-xs mt-1">Run a site audit, bulk audit, or any scan to see activity here</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="card-dark p-6">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <h3 className="text-lg font-bold text-white">Top Performing Keywords</h3>
-        <div className="flex items-center gap-4">
-          <button className="flex items-center gap-2 text-sm text-[#94A3B8] hover:text-[#CBD5E1] transition-colors">
-            <SlidersHorizontal size={14} />
-            Filter
-          </button>
-          <button className="flex items-center gap-2 text-sm text-[#94A3B8] hover:text-[#CBD5E1] transition-colors">
-            <Download size={14} />
-            Export
-          </button>
-        </div>
+        <h3 className="text-lg font-bold text-white">Recent Activity</h3>
+        <span className="text-xs text-[#64748B]">{audits.length} recent scan{audits.length !== 1 ? 's' : ''}</span>
       </div>
 
       {/* Table */}
       <table className="w-full">
         <thead>
           <tr className="border-b border-white/[0.06]">
-            <th className="text-left text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[35%]">
-              Keyword
+            <th className="text-left text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[30%]">
+              Tool
             </th>
-            <th className="text-center text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[15%]">
-              Position
+            <th className="text-left text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[30%]">
+              Target
             </th>
-            <th className="text-center text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[15%]">
-              Change
+            <th className="text-center text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[12%]">
+              Score
             </th>
-            <th className="text-center text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[20%]">
-              Volume
+            <th className="text-center text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[12%]">
+              Pages
             </th>
-            <th className="text-center text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[15%]">
-              Action
+            <th className="text-right text-[10px] font-semibold tracking-[0.15em] uppercase text-[#64748B] pb-3 w-[16%]">
+              When
             </th>
           </tr>
         </thead>
         <tbody>
-          {keywords.map((kw, i) => (
-            <tr
-              key={i}
-              className="border-b border-white/[0.04] last:border-0 hover:bg-white/[0.02] transition-colors"
-            >
-              <td className="py-4">
-                <p className="text-sm font-semibold text-white">{kw.keyword}</p>
-                <p className="text-xs text-[#64748B] mt-0.5">{kw.url}</p>
-              </td>
-              <td className="text-center py-4">
-                <span
-                  className="inline-flex items-center justify-center min-w-[36px] h-7 rounded-md text-xs font-bold px-2"
-                  style={{ background: kw.positionBg, color: kw.positionColor }}
-                >
-                  #{kw.position}
-                </span>
-              </td>
-              <td className="text-center py-4">
-                <ChangeIndicator change={kw.change} />
-              </td>
-              <td className="text-center py-4">
-                <span className="text-sm font-medium text-[#CBD5E1]">{kw.volume}</span>
-              </td>
-              <td className="text-center py-4">
-                <button className="p-1.5 rounded-md text-[#64748B] hover:text-[#CBD5E1] hover:bg-white/[0.04] transition-all mx-auto block">
-                  <MoreHorizontal size={16} />
-                </button>
-              </td>
-            </tr>
-          ))}
+          {audits.map((audit) => {
+            const config = toolConfig[audit.toolType] || toolConfig.site_audit;
+            const Icon = config.icon;
+            return (
+              <tr
+                key={audit.id}
+                className="border-b border-white/[0.04] last:border-0 hover:bg-white/[0.02] transition-colors"
+              >
+                <td className="py-3.5">
+                  <Link href={config.link}>
+                    <span className="inline-flex items-center gap-2 cursor-pointer group">
+                      <span
+                        className="w-7 h-7 rounded-md flex items-center justify-center"
+                        style={{ background: config.bg }}
+                      >
+                        <Icon size={14} style={{ color: config.color }} />
+                      </span>
+                      <span className="text-sm font-medium text-[#CBD5E1] group-hover:text-white transition-colors">
+                        {config.label}
+                      </span>
+                    </span>
+                  </Link>
+                </td>
+                <td className="py-3.5">
+                  <span className="text-sm text-[#94A3B8]" title={audit.targetUrl || ''}>
+                    {audit.targetUrl ? truncateUrl(audit.targetUrl) : '—'}
+                  </span>
+                </td>
+                <td className="text-center py-3.5">
+                  {audit.score !== null ? (
+                    <span
+                      className="inline-flex items-center justify-center min-w-[36px] h-7 rounded-md text-xs font-bold px-2"
+                      style={{
+                        background: audit.score >= 70 ? 'rgba(0, 229, 255, 0.15)' : audit.score >= 50 ? 'rgba(251, 191, 36, 0.15)' : 'rgba(248, 113, 113, 0.15)',
+                        color: audit.score >= 70 ? '#00E5FF' : audit.score >= 50 ? '#FBBF24' : '#F87171',
+                      }}
+                    >
+                      {audit.score}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[#475569]">—</span>
+                  )}
+                </td>
+                <td className="text-center py-3.5">
+                  <span className="text-sm font-medium text-[#CBD5E1]">
+                    {audit.totalPages !== null ? audit.totalPages.toLocaleString() : '—'}
+                  </span>
+                </td>
+                <td className="text-right py-3.5">
+                  <span className="text-xs text-[#64748B]">{formatDate(audit.createdAt)}</span>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

@@ -1,10 +1,13 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import { desc, sql, count } from "drizzle-orm";
 import {
   InsertUser, InsertSitemapProject, SitemapProject, users, sitemapProjects,
   projects, projectSitemaps,
+  auditHistory,
   type Project, type InsertProject,
   type ProjectSitemap, type InsertProjectSitemap,
+  type AuditHistory, type InsertAuditHistory,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -222,4 +225,86 @@ export async function deleteProjectSitemap(id: number): Promise<void> {
   const db = await getDb();
   if (!db) throw new Error('Database not available');
   await db.delete(projectSitemaps).where(eq(projectSitemaps.id, id));
+}
+
+/* ------------------------------------------------------------------ */
+/*  Audit History                                                      */
+/* ------------------------------------------------------------------ */
+
+export async function createAuditRecord(data: Omit<InsertAuditHistory, 'id' | 'createdAt'>): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  const result = await db.insert(auditHistory).values(data);
+  return (result as any)[0]?.insertId ?? 0;
+}
+
+export async function listRecentAudits(limit = 20): Promise<AuditHistory[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(auditHistory).orderBy(desc(auditHistory.createdAt)).limit(limit);
+}
+
+export async function getDashboardStats() {
+  const db = await getDb();
+  if (!db) return {
+    totalScans: 0,
+    totalPagesScanned: 0,
+    totalErrors: 0,
+    totalWarnings: 0,
+    totalPassed: 0,
+    avgScore: 0,
+    projectCount: 0,
+    sitemapCount: 0,
+    recentAudits: [] as AuditHistory[],
+    scansByTool: [] as { toolType: string; count: number }[],
+    scoreTimeline: [] as { date: string; avgScore: number; scanCount: number }[],
+  };
+
+  // Aggregate audit stats
+  const [aggResult] = await db.select({
+    totalScans: count(),
+    totalPagesScanned: sql<number>`COALESCE(SUM(totalPages), 0)`,
+    totalErrors: sql<number>`COALESCE(SUM(errorCount), 0)`,
+    totalWarnings: sql<number>`COALESCE(SUM(warningCount), 0)`,
+    totalPassed: sql<number>`COALESCE(SUM(passedCount), 0)`,
+    avgScore: sql<number>`COALESCE(AVG(score), 0)`,
+  }).from(auditHistory);
+
+  // Project count
+  const [projectResult] = await db.select({ count: count() }).from(projects);
+  // Sitemap count
+  const [sitemapResult] = await db.select({ count: count() }).from(projectSitemaps);
+
+  // Recent audits
+  const recentAudits = await db.select().from(auditHistory).orderBy(desc(auditHistory.createdAt)).limit(10);
+
+  // Scans by tool type
+  const scansByTool = await db.select({
+    toolType: auditHistory.toolType,
+    count: count(),
+  }).from(auditHistory).groupBy(auditHistory.toolType);
+
+  // Score timeline (last 30 days, grouped by date)
+  const scoreTimeline = await db.select({
+    date: sql<string>`DATE(createdAt)`,
+    avgScore: sql<number>`ROUND(AVG(score), 1)`,
+    scanCount: count(),
+  }).from(auditHistory)
+    .where(sql`createdAt >= DATE_SUB(NOW(), INTERVAL 30 DAY)`)
+    .groupBy(sql`DATE(createdAt)`)
+    .orderBy(sql`DATE(createdAt)`);
+
+  return {
+    totalScans: Number(aggResult.totalScans) || 0,
+    totalPagesScanned: Number(aggResult.totalPagesScanned) || 0,
+    totalErrors: Number(aggResult.totalErrors) || 0,
+    totalWarnings: Number(aggResult.totalWarnings) || 0,
+    totalPassed: Number(aggResult.totalPassed) || 0,
+    avgScore: Math.round(Number(aggResult.avgScore) || 0),
+    projectCount: Number(projectResult.count) || 0,
+    sitemapCount: Number(sitemapResult.count) || 0,
+    recentAudits,
+    scansByTool: scansByTool.map(s => ({ toolType: s.toolType, count: Number(s.count) })),
+    scoreTimeline: scoreTimeline.map(s => ({ date: String(s.date), avgScore: Number(s.avgScore), scanCount: Number(s.scanCount) })),
+  };
 }

@@ -27,6 +27,9 @@ import {
   createProjectSitemap,
   updateProjectSitemap,
   deleteProjectSitemap,
+  createAuditRecord,
+  getDashboardStats,
+  listRecentAudits,
 } from "./db";
 
 const projectRouter = router({
@@ -143,11 +146,62 @@ export const appRouter = router({
     }),
   }),
 
+  dashboard: router({
+    /** Get aggregated dashboard stats */
+    stats: publicProcedure.query(async () => {
+      return await getDashboardStats();
+    }),
+
+    /** Get recent audit history */
+    recentAudits: publicProcedure
+      .input(z.object({ limit: z.number().min(1).max(50).default(20) }).optional())
+      .query(async ({ input }) => {
+        return await listRecentAudits(input?.limit ?? 20);
+      }),
+
+    /** Record a completed audit */
+    recordAudit: publicProcedure
+      .input(z.object({
+        toolType: z.enum(['site_audit', 'bulk_audit', 'orphan_scan', 'redirect_check', 'duplicate_scan']),
+        projectId: z.number().int().positive().nullable().optional(),
+        targetUrl: z.string().optional(),
+        score: z.number().int().min(0).max(100).nullable().optional(),
+        totalPages: z.number().int().min(0).nullable().optional(),
+        errorCount: z.number().int().min(0).nullable().optional(),
+        warningCount: z.number().int().min(0).nullable().optional(),
+        passedCount: z.number().int().min(0).nullable().optional(),
+        metadata: z.string().nullable().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const id = await createAuditRecord(input);
+        return { id };
+      }),
+  }),
+
   seo: router({
     audit: publicProcedure
       .input(z.object({ url: z.string().url() }))
       .mutation(async ({ input }) => {
-        return await analyzePage(input.url);
+        const result = await analyzePage(input.url);
+        // Record audit for dashboard
+        try {
+          const checks = result.checks || [];
+          const errorCount = checks.filter((c: any) => c.status === 'error').length;
+          const warningCount = checks.filter((c: any) => c.status === 'warning').length;
+          const passedCount = checks.filter((c: any) => c.status === 'pass').length;
+          const total = errorCount + warningCount + passedCount;
+          const score = total > 0 ? Math.round(((passedCount + warningCount * 0.5) / total) * 100) : 0;
+          await createAuditRecord({
+            toolType: 'site_audit',
+            targetUrl: input.url,
+            score,
+            totalPages: 1,
+            errorCount,
+            warningCount,
+            passedCount,
+          });
+        } catch (e) { /* don't fail the audit if recording fails */ }
+        return result;
       }),
 
     /** Parse a sitemap URL and return the list of page URLs */
@@ -175,7 +229,26 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ input }) => {
-        return await runBulkAudit(input.urls, input.concurrency);
+        const result = await runBulkAudit(input.urls, input.concurrency);
+        // Record audit for dashboard
+        try {
+          const pages = result.pages || [];
+          const scores = pages.filter((r: any) => r.score !== undefined && r.score !== null).map((r: any) => r.score);
+          const avgScore = scores.length > 0 ? Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length) : null;
+          const totalErrors = pages.reduce((sum: number, r: any) => sum + (r.errorCount || 0), 0);
+          const totalWarnings = pages.reduce((sum: number, r: any) => sum + (r.warningCount || 0), 0);
+          const totalPassed = pages.reduce((sum: number, r: any) => sum + (r.passedCount || 0), 0);
+          await createAuditRecord({
+            toolType: 'bulk_audit',
+            targetUrl: input.urls[0] + (input.urls.length > 1 ? ` (+${input.urls.length - 1} more)` : ''),
+            score: avgScore,
+            totalPages: pages.length,
+            errorCount: totalErrors,
+            warningCount: totalWarnings,
+            passedCount: totalPassed,
+          });
+        } catch (e) { /* don't fail the audit if recording fails */ }
+        return result;
       }),
 
     /** Analyze robots.txt for a domain */
@@ -221,6 +294,19 @@ export const appRouter = router({
         const pairs = parseRedirectInput(input.input);
         const validationIssues = validatePairs(pairs);
         const analysis = await analyzeRedirects(pairs, input.liveTest, input.concurrency);
+        // Record audit for dashboard
+        try {
+          const results = analysis.results || [];
+          const validCount = results.filter((r: any) => r.status === 'valid').length;
+          const issueCount = results.filter((r: any) => r.status !== 'valid').length;
+          await createAuditRecord({
+            toolType: 'redirect_check',
+            targetUrl: `${pairs.length} redirect pair${pairs.length !== 1 ? 's' : ''}`,
+            totalPages: pairs.length,
+            errorCount: issueCount,
+            passedCount: validCount,
+          });
+        } catch (e) { /* don't fail if recording fails */ }
         return { ...analysis, validationIssues };
       }),
 
@@ -250,7 +336,19 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ input }) => {
-        return await detectOrphanPages(input.sitemapUrl, input.concurrency);
+        const result = await detectOrphanPages(input.sitemapUrl, input.concurrency);
+        // Record audit for dashboard
+        try {
+          await createAuditRecord({
+            toolType: 'orphan_scan',
+            targetUrl: input.sitemapUrl,
+            totalPages: result.totalPages,
+            errorCount: result.orphanCount,
+            warningCount: result.weakCount,
+            passedCount: result.healthyCount,
+          });
+        } catch (e) { /* don't fail if recording fails */ }
+        return result;
       }),
 
     /** Detect orphan pages from a pasted URL list */
@@ -266,7 +364,19 @@ export const appRouter = router({
         if (urls.length === 0) {
           throw new Error("No valid URLs found in the input. Each line should be a full URL (e.g., https://example.com/page).");
         }
-        return await detectOrphanPagesFromList(urls, input.concurrency);
+        const result = await detectOrphanPagesFromList(urls, input.concurrency);
+        // Record audit for dashboard
+        try {
+          await createAuditRecord({
+            toolType: 'orphan_scan',
+            targetUrl: urls[0] + (urls.length > 1 ? ` (+${urls.length - 1} more)` : ''),
+            totalPages: result.totalPages,
+            errorCount: result.orphanCount,
+            warningCount: result.weakCount,
+            passedCount: result.healthyCount,
+          });
+        } catch (e) { /* don't fail if recording fails */ }
+        return result;
       }),
 
     /** List all saved sitemap projects */
@@ -362,14 +472,34 @@ export const appRouter = router({
     detectDuplicatesFromSitemap: publicProcedure
       .input(z.object({ sitemapUrl: z.string().url() }))
       .mutation(async ({ input }) => {
-        return await detectDuplicatesFromSitemap(input.sitemapUrl);
+        const result = await detectDuplicatesFromSitemap(input.sitemapUrl);
+        // Record audit for dashboard
+        try {
+          await createAuditRecord({
+            toolType: 'duplicate_scan',
+            targetUrl: input.sitemapUrl,
+            totalPages: result.totalPages,
+            errorCount: result.duplicateGroups || 0,
+          });
+        } catch (e) { /* don't fail if recording fails */ }
+        return result;
       }),
 
     /** Detect duplicate content from a pasted URL list */
     detectDuplicatesFromList: publicProcedure
       .input(z.object({ urls: z.string().min(1) }))
       .mutation(async ({ input }) => {
-        return await detectDuplicatesFromList(input.urls);
+        const result = await detectDuplicatesFromList(input.urls);
+        // Record audit for dashboard
+        try {
+          await createAuditRecord({
+            toolType: 'duplicate_scan',
+            targetUrl: `URL list (${result.totalPages} pages)`,
+            totalPages: result.totalPages,
+            errorCount: result.duplicateGroups || 0,
+          });
+        } catch (e) { /* don't fail if recording fails */ }
+        return result;
       }),
 
     /** Get page texts for side-by-side comparison */

@@ -1,19 +1,35 @@
 /**
- * AuditLens Dashboard — Home Page
- * Layout: Fixed sidebar (220px) + scrollable main content
- * Grid: Row 1 = HealthGauge + 3 StatCards (equal height)
- *        Row 2 = Rankings Chart (full width)
- *        Row 3 = Keywords Table (full width)
+ * NeonSEO Dashboard — Home Page
+ * Now driven by real data from the dashboard stats API
  */
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import HealthGauge from "@/components/HealthGauge";
 import StatCards from "@/components/StatCards";
-import RankingsChart from "@/components/RankingsChart";
-import KeywordsTable from "@/components/KeywordsTable";
+import ScoreTimelineChart from "@/components/RankingsChart";
+import RecentActivity from "@/components/KeywordsTable";
 import FloatingActionButton from "@/components/FloatingActionButton";
+import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 export default function Home() {
+  let { user, loading: authLoading, isAuthenticated, logout } = useAuth();
+
+  const { data: stats, isLoading } = trpc.dashboard.stats.useQuery(undefined, {
+    refetchOnWindowFocus: false,
+  });
+
+  const avgScore = stats?.avgScore ?? 0;
+  const totalErrors = stats?.totalErrors ?? 0;
+  const totalWarnings = stats?.totalWarnings ?? 0;
+  const totalPassed = stats?.totalPassed ?? 0;
+  const totalScans = stats?.totalScans ?? 0;
+  const totalPagesScanned = stats?.totalPagesScanned ?? 0;
+  const projectCount = stats?.projectCount ?? 0;
+  const sitemapCount = stats?.sitemapCount ?? 0;
+  const timeline = stats?.scoreTimeline ?? [];
+  const recentAudits = stats?.recentAudits ?? [];
+
   return (
     <div className="min-h-screen" style={{ background: '#0B1120' }}>
       {/* Sidebar */}
@@ -28,17 +44,29 @@ export default function Home() {
         <main className="px-6 pb-8 flex-1">
           {/* Row 1: Health Gauge + 3 Stat Cards — all same height */}
           <div className="grid grid-cols-4 gap-5 mb-5" style={{ gridAutoRows: '1fr' }}>
-            <HealthGauge />
-            <StatCards />
+            <HealthGauge
+              score={avgScore}
+              errors={totalErrors}
+              warnings={totalWarnings}
+              passed={totalPassed}
+              loading={isLoading}
+            />
+            <StatCards
+              totalScans={totalScans}
+              totalPagesScanned={totalPagesScanned}
+              projectCount={projectCount}
+              sitemapCount={sitemapCount}
+              loading={isLoading}
+            />
           </div>
 
-          {/* Row 2: Rankings Over Time */}
+          {/* Row 2: Score Timeline */}
           <div className="mb-5">
-            <RankingsChart />
+            <ScoreTimelineChart data={timeline} loading={isLoading} />
           </div>
 
-          {/* Row 3: Top Performing Keywords */}
-          <KeywordsTable />
+          {/* Row 3: Recent Activity */}
+          <RecentActivity audits={recentAudits} loading={isLoading} />
         </main>
       </div>
 

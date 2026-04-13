@@ -155,3 +155,12 @@
 - [x] Add "Projects" to sidebar navigation
 - [x] Update Orphan Pages to work with new projects system (keep backward compat with old saved sitemaps)
 - [x] Write vitest tests for projects and projectSitemaps CRUD
+
+## Dashboard — Real Data
+- [x] Identify all placeholder/hardcoded data in the current dashboard components
+- [x] Backend: Create dashboard stats aggregation procedure (projects count, total pages scanned, orphan count, recent scans)
+- [x] Backend: Store audit results in database (auditHistory table) so dashboard can query historical data
+- [x] Backend: Wire audit recording into site_audit, bulk_audit, orphan_scan, redirect_check, duplicate_scan procedures
+- [x] Rewrite dashboard UI to fetch and display real data with loading/empty states
+- [x] Replace hardcoded stat cards, charts, and tables with data from actual scans
+- [x] Write vitest tests for dashboard aggregation logic (11 tests — export validation, score calculations, data shape checks)
