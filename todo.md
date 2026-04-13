@@ -176,3 +176,4 @@
 
 ## UI Enhancements
 - [x] Add gradient-colored icons to sidebar navigation (icons only, not text labels)
+- [x] Make active sidebar icon gradients brighter/more prominent; dim inactive icons to create clear visual hierarchy

@@ -1,0 +1,6 @@
+Gradient Active/Inactive Verification (screenshot webdev-preview-1776106559.png)
+================================================================================
+The Dashboard icon (active) is visibly brighter with a vivid cyan-to-purple gradient and has a subtle glow effect.
+The inactive icons (Keywords, Site Audit, Bulk Audit, etc.) use darker, more muted gradient tones and are at 70% opacity.
+Clear visual hierarchy is established between the active Dashboard item and all other inactive items.
+No TypeScript or LSP errors. HMR update applied cleanly.

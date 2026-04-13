@@ -2,8 +2,11 @@
  * AuditLens Sidebar
  * Design: Dark navy sidebar with neon cyan active indicator
  * Fixed left, ~220px wide — gradient-colored icons
+ * Active icons: full-brightness gradient + subtle glow
+ * Inactive icons: desaturated/dimmed gradient
  * Uses wouter for client-side navigation
  */
+import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
   Key,
@@ -23,63 +26,89 @@ import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 
 /**
- * Each nav item gets its own gradient pair for visual distinction.
- * Gradients go from `from` → `to` (top-left to bottom-right).
+ * Each nav item has two gradient sets:
+ *   active  — vivid, saturated colors
+ *   dimmed  — muted, lower-opacity versions for inactive state
  */
 const navItems = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/", gradient: ["#00E5FF", "#7C3AED"] },
-  { icon: Key, label: "Keywords", path: "/keywords", gradient: ["#FBBF24", "#F97316"] },
-  { icon: Search, label: "Site Audit", path: "/site-audit", gradient: ["#34D399", "#06B6D4"] },
-  { icon: Layers, label: "Bulk Audit", path: "/bulk-audit", gradient: ["#818CF8", "#C084FC"] },
-  { icon: FileText, label: "Robots.txt", path: "/robots-txt", gradient: ["#F472B6", "#FB923C"] },
-  { icon: Link2, label: "Redirects", path: "/redirects", gradient: ["#38BDF8", "#6366F1"] },
-  { icon: Unlink, label: "Orphan Pages", path: "/orphan-pages", gradient: ["#FB7185", "#F43F5E"] },
-  { icon: Copy, label: "Duplicates", path: "/duplicates", gradient: ["#A78BFA", "#EC4899"] },
-  { icon: FolderOpen, label: "Projects", path: "/projects", gradient: ["#2DD4BF", "#34D399"] },
-  { icon: Users, label: "Competitors", path: "/competitors", gradient: ["#60A5FA", "#3B82F6"] },
-  { icon: BarChart3, label: "Reports", path: "/reports", gradient: ["#F59E0B", "#EF4444"] },
+  { icon: LayoutDashboard, label: "Dashboard", path: "/",
+    active: ["#00E5FF", "#A855F7"], dimmed: ["#0891A2", "#5B21B6"] },
+  { icon: Key, label: "Keywords", path: "/keywords",
+    active: ["#FCD34D", "#F97316"], dimmed: ["#A16207", "#9A3412"] },
+  { icon: Search, label: "Site Audit", path: "/site-audit",
+    active: ["#34D399", "#22D3EE"], dimmed: ["#166534", "#155E75"] },
+  { icon: Layers, label: "Bulk Audit", path: "/bulk-audit",
+    active: ["#A5B4FC", "#D946EF"], dimmed: ["#4338CA", "#86198F"] },
+  { icon: FileText, label: "Robots.txt", path: "/robots-txt",
+    active: ["#F472B6", "#FB923C"], dimmed: ["#9D174D", "#9A3412"] },
+  { icon: Link2, label: "Redirects", path: "/redirects",
+    active: ["#38BDF8", "#818CF8"], dimmed: ["#075985", "#4338CA"] },
+  { icon: Unlink, label: "Orphan Pages", path: "/orphan-pages",
+    active: ["#FB7185", "#FF4D6A"], dimmed: ["#9F1239", "#881337"] },
+  { icon: Copy, label: "Duplicates", path: "/duplicates",
+    active: ["#C084FC", "#F472B6"], dimmed: ["#6B21A8", "#9D174D"] },
+  { icon: FolderOpen, label: "Projects", path: "/projects",
+    active: ["#2DD4BF", "#4ADE80"], dimmed: ["#115E59", "#166534"] },
+  { icon: Users, label: "Competitors", path: "/competitors",
+    active: ["#60A5FA", "#3B82F6"], dimmed: ["#1E40AF", "#1D4ED8"] },
+  { icon: BarChart3, label: "Reports", path: "/reports",
+    active: ["#FBBF24", "#EF4444"], dimmed: ["#92400E", "#991B1B"] },
 ];
 
 const bottomItems = [
-  { icon: HelpCircle, label: "Help", gradient: ["#94A3B8", "#CBD5E1"] },
-  { icon: LogOut, label: "Logout", gradient: ["#94A3B8", "#CBD5E1"] },
+  { icon: HelpCircle, label: "Help", active: ["#CBD5E1", "#E2E8F0"], dimmed: ["#475569", "#64748B"] },
+  { icon: LogOut, label: "Logout", active: ["#CBD5E1", "#E2E8F0"], dimmed: ["#475569", "#64748B"] },
 ];
 
-/** Unique gradient ID per icon to avoid SVG id collisions */
-function gradientId(label: string) {
-  return `icon-grad-${label.toLowerCase().replace(/[\s.]/g, "-")}`;
+/** Unique gradient ID per icon — separate IDs for active vs inactive to avoid flicker */
+function gradientId(label: string, isActive: boolean) {
+  const base = label.toLowerCase().replace(/[\s.]/g, "-");
+  return isActive ? `icon-grad-${base}-active` : `icon-grad-${base}`;
 }
 
 /**
- * Renders a Lucide icon with an SVG gradient fill.
- * The trick: we render an invisible SVG `<defs>` block with the gradient,
- * then apply it via `stroke="url(#id)"` on the icon.
+ * Renders a Lucide icon with an SVG gradient stroke.
+ * Active state: full-brightness gradient + drop-shadow glow
+ * Inactive state: dimmed gradient + reduced opacity
  */
 function GradientIcon({
   Icon,
   label,
-  gradient,
+  active,
+  dimmed,
   size = 18,
   strokeWidth = 1.8,
   isActive = false,
 }: {
-  Icon: React.ComponentType<any>;
+  Icon: LucideIcon;
   label: string;
-  gradient: [string, string];
+  active: [string, string];
+  dimmed: [string, string];
   size?: number;
   strokeWidth?: number;
   isActive?: boolean;
 }) {
-  const id = gradientId(label);
+  const id = gradientId(label, isActive);
+  const colors = isActive ? active : dimmed;
 
   return (
-    <span className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
-      {/* Hidden SVG just to define the gradient */}
+    <span
+      className="relative inline-flex items-center justify-center transition-all duration-200"
+      style={{
+        width: size,
+        height: size,
+        filter: isActive
+          ? `drop-shadow(0 0 4px ${active[0]}66) drop-shadow(0 0 8px ${active[1]}33)`
+          : "none",
+        opacity: isActive ? 1 : 0.7,
+      }}
+    >
+      {/* Hidden SVG to define the gradient */}
       <svg width={0} height={0} className="absolute">
         <defs>
           <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={isActive ? gradient[0] : gradient[0]} />
-            <stop offset="100%" stopColor={isActive ? gradient[1] : gradient[1]} />
+            <stop offset="0%" stopColor={colors[0]} />
+            <stop offset="100%" stopColor={colors[1]} />
           </linearGradient>
         </defs>
       </svg>
@@ -139,7 +168,8 @@ export default function Sidebar() {
                 <GradientIcon
                   Icon={item.icon}
                   label={item.label}
-                  gradient={item.gradient as [string, string]}
+                  active={item.active as [string, string]}
+                  dimmed={item.dimmed as [string, string]}
                   isActive={isActive}
                 />
                 <span>{item.label}</span>
@@ -200,7 +230,8 @@ export default function Sidebar() {
             <GradientIcon
               Icon={item.icon}
               label={item.label}
-              gradient={item.gradient as [string, string]}
+              active={item.active as [string, string]}
+              dimmed={item.dimmed as [string, string]}
             />
             <span>{item.label}</span>
           </button>
