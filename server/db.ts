@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, InsertSitemapProject, SitemapProject, users, sitemapProjects } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -90,3 +90,42 @@ export async function getUserByOpenId(openId: string) {
 }
 
 // TODO: add feature queries here as your schema grows.
+
+/* ------------------------------------------------------------------ */
+/*  Sitemap Projects                                                   */
+/* ------------------------------------------------------------------ */
+
+export async function listSitemapProjects(): Promise<SitemapProject[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(sitemapProjects).orderBy(sitemapProjects.updatedAt);
+}
+
+export async function getSitemapProject(id: number): Promise<SitemapProject | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(sitemapProjects).where(eq(sitemapProjects.id, id)).limit(1);
+  return rows[0];
+}
+
+export async function createSitemapProject(data: Omit<InsertSitemapProject, 'id' | 'createdAt' | 'updatedAt'>): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  const result = await db.insert(sitemapProjects).values(data);
+  return (result as any)[0]?.insertId ?? 0;
+}
+
+export async function updateSitemapProject(
+  id: number,
+  data: Partial<Pick<SitemapProject, 'name' | 'content' | 'type' | 'lastScannedAt' | 'lastOrphanCount' | 'lastWeakCount' | 'lastTotalPages'>>
+): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.update(sitemapProjects).set(data).where(eq(sitemapProjects.id, id));
+}
+
+export async function deleteSitemapProject(id: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.delete(sitemapProjects).where(eq(sitemapProjects.id, id));
+}

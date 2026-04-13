@@ -26,3 +26,22 @@ export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
 // TODO: Add your tables here
+
+export const sitemapProjects = mysqlTable("sitemapProjects", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  /** 'sitemap_url' = single sitemap URL, 'url_list' = newline-separated URL list */
+  type: mysqlEnum("type", ["sitemap_url", "url_list"]).notNull(),
+  /** The sitemap URL or newline-separated URL list content */
+  content: text("content").notNull(),
+  /** Stats from the most recent scan — nullable until first scan */
+  lastScannedAt: timestamp("lastScannedAt"),
+  lastOrphanCount: int("lastOrphanCount"),
+  lastWeakCount: int("lastWeakCount"),
+  lastTotalPages: int("lastTotalPages"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type SitemapProject = typeof sitemapProjects.$inferSelect;
+export type InsertSitemapProject = typeof sitemapProjects.$inferInsert;

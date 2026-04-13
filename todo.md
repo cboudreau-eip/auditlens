@@ -98,3 +98,15 @@
 
 ## UI Updates
 - [x] Change hardcoded user name from "Alex Mercer" to "Charlie Boudreau" in TopBar
+
+## Saved Sitemap Projects (Orphan Page Detector)
+- [x] DB: Add sitemapProjects table (id, name, type: sitemap_url|url_list, content, lastScannedAt, orphanCount, weakCount, totalPages, createdAt)
+- [x] Backend: tRPC procedures — list, create, update (name + content), delete sitemapProjects
+- [x] Backend: updateScanStats procedure to persist last scan results back to the project
+- [x] Frontend: Project sidebar panel on the left of the Orphan Pages scan form (list of saved projects)
+- [x] Frontend: "Save as Project" button after a scan completes (prompts for project name)
+- [x] Frontend: Load a project — clicking a project pre-fills the scan form with its saved URL/list
+- [x] Frontend: Edit mode — editable textarea/input for saved URL list, with Save Changes button
+- [x] Frontend: Delete project with confirmation
+- [x] Frontend: Project card shows name, type badge, last scanned date, orphan/total counts
+- [x] Write vitest tests for sitemapProject CRUD procedures

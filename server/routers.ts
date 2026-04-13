@@ -8,6 +8,13 @@ import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
 import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
 import { parseRedirectInput, validatePairs, analyzeRedirects, generateVercelConfig, generateNetlifyRedirects } from "./redirectAnalyzer";
 import { detectOrphanPages, detectOrphanPagesFromList } from "./orphanDetector";
+import {
+  listSitemapProjects,
+  getSitemapProject,
+  createSitemapProject,
+  updateSitemapProject,
+  deleteSitemapProject,
+} from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -146,6 +153,69 @@ export const appRouter = router({
           throw new Error("No valid URLs found in the input. Each line should be a full URL (e.g., https://example.com/page).");
         }
         return await detectOrphanPagesFromList(urls, input.concurrency);
+      }),
+
+    /** List all saved sitemap projects */
+    listSitemapProjects: publicProcedure.query(async () => {
+      return await listSitemapProjects();
+    }),
+
+    /** Create a new sitemap project */
+    createSitemapProject: publicProcedure
+      .input(
+        z.object({
+          name: z.string().min(1).max(255),
+          type: z.enum(["sitemap_url", "url_list"]),
+          content: z.string().min(1),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const id = await createSitemapProject(input);
+        return { id };
+      }),
+
+    /** Update a sitemap project's name and/or content */
+    updateSitemapProject: publicProcedure
+      .input(
+        z.object({
+          id: z.number().int().positive(),
+          name: z.string().min(1).max(255).optional(),
+          content: z.string().min(1).optional(),
+          type: z.enum(["sitemap_url", "url_list"]).optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const { id, ...data } = input;
+        await updateSitemapProject(id, data);
+        return { success: true };
+      }),
+
+    /** Update scan stats on a project after a scan completes */
+    updateSitemapProjectStats: publicProcedure
+      .input(
+        z.object({
+          id: z.number().int().positive(),
+          orphanCount: z.number().int().min(0),
+          weakCount: z.number().int().min(0),
+          totalPages: z.number().int().min(0),
+        })
+      )
+      .mutation(async ({ input }) => {
+        await updateSitemapProject(input.id, {
+          lastScannedAt: new Date(),
+          lastOrphanCount: input.orphanCount,
+          lastWeakCount: input.weakCount,
+          lastTotalPages: input.totalPages,
+        });
+        return { success: true };
+      }),
+
+    /** Delete a sitemap project */
+    deleteSitemapProject: publicProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ input }) => {
+        await deleteSitemapProject(input.id);
+        return { success: true };
       }),
   }),
 });
