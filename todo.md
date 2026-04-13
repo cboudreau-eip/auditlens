@@ -164,3 +164,12 @@
 - [x] Rewrite dashboard UI to fetch and display real data with loading/empty states
 - [x] Replace hardcoded stat cards, charts, and tables with data from actual scans
 - [x] Write vitest tests for dashboard aggregation logic (11 tests — export validation, score calculations, data shape checks)
+
+## Bug Fixes
+- [x] Fix Health Gauge showing "NO DATA" even when audit history has recorded scans (score not being stored/aggregated properly for all scan types)
+- [x] Fix bulk audit recording using wrong field names (score→overallScore, errorCount→failed, etc.)
+- [x] Fix site audit recording using 'error' instead of 'fail' for CheckStatus matching
+- [x] Add derived score computation for orphan_scan, redirect_check, and duplicate_scan
+- [x] Add SQL fallback score derivation in getDashboardStats for legacy records with null score
+- [x] Fix BulkAudit.tsx JSX fragment error (adjacent elements not wrapped)
+- [x] Clean up broken legacy audit record (score=null, all counts=0) from database

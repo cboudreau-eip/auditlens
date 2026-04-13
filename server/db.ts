@@ -261,13 +261,22 @@ export async function getDashboardStats() {
   };
 
   // Aggregate audit stats
+  // Use COALESCE(score, derived_score) so tools that don't store a direct score
+  // still contribute to the average via their error/warning/passed counts.
   const [aggResult] = await db.select({
     totalScans: count(),
     totalPagesScanned: sql<number>`COALESCE(SUM(totalPages), 0)`,
     totalErrors: sql<number>`COALESCE(SUM(errorCount), 0)`,
     totalWarnings: sql<number>`COALESCE(SUM(warningCount), 0)`,
     totalPassed: sql<number>`COALESCE(SUM(passedCount), 0)`,
-    avgScore: sql<number>`COALESCE(AVG(score), 0)`,
+    avgScore: sql<number>`COALESCE(AVG(
+      COALESCE(score,
+        CASE WHEN (COALESCE(errorCount,0) + COALESCE(warningCount,0) + COALESCE(passedCount,0)) > 0
+          THEN ROUND(((COALESCE(passedCount,0) + COALESCE(warningCount,0) * 0.5) / (COALESCE(errorCount,0) + COALESCE(warningCount,0) + COALESCE(passedCount,0))) * 100)
+          ELSE NULL
+        END
+      )
+    ), 0)`,
   }).from(auditHistory);
 
   // Project count
@@ -285,9 +294,17 @@ export async function getDashboardStats() {
   }).from(auditHistory).groupBy(auditHistory.toolType);
 
   // Score timeline (last 30 days, grouped by date)
+  // Use the same COALESCE(score, derived_score) logic for the timeline
   const scoreTimeline = await db.select({
     date: sql<string>`DATE(createdAt)`,
-    avgScore: sql<number>`ROUND(AVG(score), 1)`,
+    avgScore: sql<number>`ROUND(AVG(
+      COALESCE(score,
+        CASE WHEN (COALESCE(errorCount,0) + COALESCE(warningCount,0) + COALESCE(passedCount,0)) > 0
+          THEN ROUND(((COALESCE(passedCount,0) + COALESCE(warningCount,0) * 0.5) / (COALESCE(errorCount,0) + COALESCE(warningCount,0) + COALESCE(passedCount,0))) * 100)
+          ELSE NULL
+        END
+      )
+    ), 1)`,
     scanCount: count(),
   }).from(auditHistory)
     .where(sql`createdAt >= DATE_SUB(NOW(), INTERVAL 30 DAY)`)

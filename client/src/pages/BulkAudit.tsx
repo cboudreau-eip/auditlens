@@ -3,7 +3,7 @@
  * Input: Sitemap URL or pasted URL list
  * Output: Summary dashboard with per-page scores, sortable table, and export
  */
-import { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import { trpc } from "@/lib/trpc";
@@ -670,9 +670,8 @@ export default function BulkAudit() {
               </thead>
               <tbody>
                 {sortedPages.map((page) => (
-                  <>
+                  <React.Fragment key={page.url}>
                     <tr
-                      key={page.url}
                       onClick={() => setExpandedRow(expandedRow === page.url ? null : page.url)}
                       className="cursor-pointer transition-colors"
                       style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}
@@ -797,7 +796,7 @@ export default function BulkAudit() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>

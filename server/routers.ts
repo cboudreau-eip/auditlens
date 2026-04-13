@@ -186,19 +186,17 @@ export const appRouter = router({
         // Record audit for dashboard
         try {
           const checks = result.checks || [];
-          const errorCount = checks.filter((c: any) => c.status === 'error').length;
-          const warningCount = checks.filter((c: any) => c.status === 'warning').length;
-          const passedCount = checks.filter((c: any) => c.status === 'pass').length;
-          const total = errorCount + warningCount + passedCount;
-          const score = total > 0 ? Math.round(((passedCount + warningCount * 0.5) / total) * 100) : 0;
+          const failCount = checks.filter((c: any) => c.status === 'fail').length;
+          const warnCount = checks.filter((c: any) => c.status === 'warning').length;
+          const passCount = checks.filter((c: any) => c.status === 'pass').length;
           await createAuditRecord({
             toolType: 'site_audit',
             targetUrl: input.url,
-            score,
+            score: result.overallScore ?? 0,
             totalPages: 1,
-            errorCount,
-            warningCount,
-            passedCount,
+            errorCount: failCount,
+            warningCount: warnCount,
+            passedCount: passCount,
           });
         } catch (e) { /* don't fail the audit if recording fails */ }
         return result;
@@ -233,11 +231,11 @@ export const appRouter = router({
         // Record audit for dashboard
         try {
           const pages = result.pages || [];
-          const scores = pages.filter((r: any) => r.score !== undefined && r.score !== null).map((r: any) => r.score);
+          const scores = pages.filter((r: any) => r.overallScore !== undefined && r.overallScore > 0).map((r: any) => r.overallScore);
           const avgScore = scores.length > 0 ? Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length) : null;
-          const totalErrors = pages.reduce((sum: number, r: any) => sum + (r.errorCount || 0), 0);
-          const totalWarnings = pages.reduce((sum: number, r: any) => sum + (r.warningCount || 0), 0);
-          const totalPassed = pages.reduce((sum: number, r: any) => sum + (r.passedCount || 0), 0);
+          const totalErrors = pages.reduce((sum: number, r: any) => sum + (r.failed || 0), 0);
+          const totalWarnings = pages.reduce((sum: number, r: any) => sum + (r.warnings || 0), 0);
+          const totalPassed = pages.reduce((sum: number, r: any) => sum + (r.passed || 0), 0);
           await createAuditRecord({
             toolType: 'bulk_audit',
             targetUrl: input.urls[0] + (input.urls.length > 1 ? ` (+${input.urls.length - 1} more)` : ''),
@@ -299,9 +297,12 @@ export const appRouter = router({
           const results = analysis.results || [];
           const validCount = results.filter((r: any) => r.status === 'valid').length;
           const issueCount = results.filter((r: any) => r.status !== 'valid').length;
+          const redirectTotal = validCount + issueCount;
+          const redirectScore = redirectTotal > 0 ? Math.round((validCount / redirectTotal) * 100) : null;
           await createAuditRecord({
             toolType: 'redirect_check',
             targetUrl: `${pairs.length} redirect pair${pairs.length !== 1 ? 's' : ''}`,
+            score: redirectScore,
             totalPages: pairs.length,
             errorCount: issueCount,
             passedCount: validCount,
@@ -339,9 +340,12 @@ export const appRouter = router({
         const result = await detectOrphanPages(input.sitemapUrl, input.concurrency);
         // Record audit for dashboard
         try {
+          const total = result.orphanCount + result.weakCount + result.healthyCount;
+          const orphanScore = total > 0 ? Math.round(((result.healthyCount + result.weakCount * 0.5) / total) * 100) : null;
           await createAuditRecord({
             toolType: 'orphan_scan',
             targetUrl: input.sitemapUrl,
+            score: orphanScore,
             totalPages: result.totalPages,
             errorCount: result.orphanCount,
             warningCount: result.weakCount,
@@ -367,9 +371,12 @@ export const appRouter = router({
         const result = await detectOrphanPagesFromList(urls, input.concurrency);
         // Record audit for dashboard
         try {
+          const total = result.orphanCount + result.weakCount + result.healthyCount;
+          const orphanScore = total > 0 ? Math.round(((result.healthyCount + result.weakCount * 0.5) / total) * 100) : null;
           await createAuditRecord({
             toolType: 'orphan_scan',
             targetUrl: urls[0] + (urls.length > 1 ? ` (+${urls.length - 1} more)` : ''),
+            score: orphanScore,
             totalPages: result.totalPages,
             errorCount: result.orphanCount,
             warningCount: result.weakCount,
@@ -475,11 +482,14 @@ export const appRouter = router({
         const result = await detectDuplicatesFromSitemap(input.sitemapUrl);
         // Record audit for dashboard
         try {
+          const dupScore = result.totalPages > 0 ? Math.round((result.uniquePages / result.totalPages) * 100) : null;
           await createAuditRecord({
             toolType: 'duplicate_scan',
             targetUrl: input.sitemapUrl,
+            score: dupScore,
             totalPages: result.totalPages,
             errorCount: result.duplicateGroups || 0,
+            passedCount: result.uniquePages || 0,
           });
         } catch (e) { /* don't fail if recording fails */ }
         return result;
@@ -492,11 +502,14 @@ export const appRouter = router({
         const result = await detectDuplicatesFromList(input.urls);
         // Record audit for dashboard
         try {
+          const dupScore = result.totalPages > 0 ? Math.round((result.uniquePages / result.totalPages) * 100) : null;
           await createAuditRecord({
             toolType: 'duplicate_scan',
             targetUrl: `URL list (${result.totalPages} pages)`,
+            score: dupScore,
             totalPages: result.totalPages,
             errorCount: result.duplicateGroups || 0,
+            passedCount: result.uniquePages || 0,
           });
         } catch (e) { /* don't fail if recording fails */ }
         return result;
