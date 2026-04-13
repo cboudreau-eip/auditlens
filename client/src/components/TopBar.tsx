@@ -36,7 +36,7 @@ export default function TopBar() {
         {/* User */}
         <div className="flex items-center gap-3">
           <div className="text-right">
-            <p className="text-sm font-semibold text-[#F1F5F9]">Alex Mercer</p>
+            <p className="text-sm font-semibold text-[#F1F5F9]">Charlie Boudreau</p>
             <p className="text-[11px] text-[#64748B]">Senior SEO Analyst</p>
           </div>
           <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold" style={{ background: 'linear-gradient(135deg, #0891B2 0%, #00E5FF 100%)', color: '#0B1120' }}>

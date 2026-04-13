@@ -95,3 +95,6 @@
 - [x] Frontend: Results table with severity badges, inbound link count, expandable details
 - [x] Wire up "Orphan Pages" in sidebar navigation and routes
 - [x] Write vitest tests for orphan page detector
+
+## UI Updates
+- [x] Change hardcoded user name from "Alex Mercer" to "Charlie Boudreau" in TopBar
