@@ -173,3 +173,6 @@
 - [x] Add SQL fallback score derivation in getDashboardStats for legacy records with null score
 - [x] Fix BulkAudit.tsx JSX fragment error (adjacent elements not wrapped)
 - [x] Clean up broken legacy audit record (score=null, all counts=0) from database
+
+## UI Enhancements
+- [x] Add gradient-colored icons to sidebar navigation (icons only, not text labels)
