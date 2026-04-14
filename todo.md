@@ -177,3 +177,8 @@
 ## UI Enhancements
 - [x] Add gradient-colored icons to sidebar navigation (icons only, not text labels)
 - [x] Make active sidebar icon gradients brighter/more prominent; dim inactive icons to create clear visual hierarchy
+
+## Bulk Audit Enhancements
+- [x] Add filter bar to Bulk Audit results table: filter by issue type (meta title, description, schema, H1, canonical, etc.)
+- [x] Add column sorting to Bulk Audit results table (click column header to sort asc/desc)
+- [x] Add active filter chips/badges showing which filters are applied with a clear-all button

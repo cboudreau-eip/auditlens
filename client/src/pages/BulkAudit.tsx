@@ -21,6 +21,8 @@ import {
   Loader2,
   ListFilter,
   ExternalLink,
+  X,
+  SlidersHorizontal,
 } from "lucide-react";
 import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
 
@@ -28,6 +30,29 @@ type InputMode = "sitemap" | "urllist";
 type SortField = "url" | "overallScore" | "passed" | "warnings" | "failed";
 type SortDir = "asc" | "desc";
 type FilterGrade = "all" | "A+" | "A" | "B" | "C" | "D" | "F";
+
+/**
+ * Issue filter presets — each maps to one or more check names from seoAnalyzer.
+ * "fail" means only show pages where that check has status=fail.
+ * "any" means show pages where check is warning or fail.
+ */
+const ISSUE_FILTERS: { label: string; checkNames: string[]; severity: "fail" | "any" }[] = [
+  { label: "Missing Title",       checkNames: ["Title Tag"],                severity: "fail" },
+  { label: "Bad Title",           checkNames: ["Title Tag"],                severity: "any" },
+  { label: "Missing Description", checkNames: ["Meta Description"],         severity: "fail" },
+  { label: "No Schema",           checkNames: ["Schema / JSON-LD"],         severity: "fail" },
+  { label: "Missing H1",          checkNames: ["H1 Tag"],                   severity: "fail" },
+  { label: "No Canonical",        checkNames: ["Canonical Tag"],            severity: "fail" },
+  { label: "Missing Alt Text",    checkNames: ["Image Alt Text", "Image Alt Quality"], severity: "any" },
+  { label: "No Open Graph",       checkNames: ["Open Graph Tags"],          severity: "fail" },
+  { label: "Heading Issues",      checkNames: ["Heading Hierarchy"],        severity: "any" },
+  { label: "Low Word Count",      checkNames: ["Word Count"],               severity: "any" },
+  { label: "Broken Links",        checkNames: ["Broken Links"],             severity: "any" },
+  { label: "No Twitter Card",     checkNames: ["Twitter Card Tags"],        severity: "fail" },
+  { label: "URL Issues",          checkNames: ["URL Structure"],            severity: "any" },
+  { label: "No HTTPS",            checkNames: ["HTTPS"],                    severity: "fail" },
+  { label: "Slow Page",           checkNames: ["Page Speed Estimate"],      severity: "any" },
+];
 
 interface BulkPageResult {
   url: string;
@@ -84,7 +109,10 @@ export default function BulkAudit() {
   const [sortField, setSortField] = useState<SortField>("overallScore");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [filterGrade, setFilterGrade] = useState<FilterGrade>("all");
+  const [activeIssueFilters, setActiveIssueFilters] = useState<string[]>([]);
+  const [urlSearch, setUrlSearch] = useState("");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [showIssueFilters, setShowIssueFilters] = useState(false);
 
   const parseSitemapMutation = trpc.seo.parseSitemap.useMutation();
   const parseUrlListMutation = trpc.seo.parseUrlList.useMutation();
@@ -132,15 +160,54 @@ export default function BulkAudit() {
     setSitemapUrl("");
     setUrlListText("");
     setExpandedRow(null);
+    setActiveIssueFilters([]);
+    setUrlSearch("");
+    setFilterGrade("all");
   };
+
+  const toggleIssueFilter = (label: string) => {
+    setActiveIssueFilters((prev) =>
+      prev.includes(label) ? prev.filter((f) => f !== label) : [...prev, label]
+    );
+  };
+
+  const clearAllFilters = () => {
+    setActiveIssueFilters([]);
+    setFilterGrade("all");
+    setUrlSearch("");
+  };
+
+  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "";
 
   // Sorted & filtered pages
   const sortedPages = useMemo(() => {
     if (!results) return [];
     let pages = [...results.pages];
 
+    // Grade filter
     if (filterGrade !== "all") {
       pages = pages.filter((p) => p.grade === filterGrade);
+    }
+
+    // URL search filter
+    if (urlSearch.trim()) {
+      const q = urlSearch.trim().toLowerCase();
+      pages = pages.filter((p) => p.url.toLowerCase().includes(q));
+    }
+
+    // Issue type filters — page must match ALL active filters (AND logic)
+    if (activeIssueFilters.length > 0) {
+      pages = pages.filter((page) =>
+        activeIssueFilters.every((filterLabel) => {
+          const preset = ISSUE_FILTERS.find((f) => f.label === filterLabel);
+          if (!preset) return true;
+          return page.issues.some(
+            (issue) =>
+              preset.checkNames.includes(issue.name) &&
+              (preset.severity === "any" || issue.status === "fail")
+          );
+        })
+      );
     }
 
     pages.sort((a, b) => {
@@ -154,7 +221,7 @@ export default function BulkAudit() {
     });
 
     return pages;
-  }, [results, sortField, sortDir, filterGrade]);
+  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -586,58 +653,195 @@ export default function BulkAudit() {
             style={{ background: "#131B2E", border: "1px solid rgba(0,240,255,0.08)" }}
           >
             {/* Table Header */}
-            <div className="flex items-center justify-between px-6 py-4">
-              <h2 className="text-lg font-semibold text-white">Page Results</h2>
-              <div className="flex items-center gap-3">
-                {/* Grade Filter */}
-                <div className="flex items-center gap-1">
-                  <ListFilter size={14} style={{ color: "#64748B" }} />
-                  <select
-                    value={filterGrade}
-                    onChange={(e) => setFilterGrade(e.target.value as FilterGrade)}
-                    className="text-sm rounded-lg px-3 py-1.5 outline-none"
+            <div className="px-6 pt-5 pb-4 space-y-3">
+              {/* Top row: title + action buttons */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <h2 className="text-lg font-semibold text-white">Page Results</h2>
+                  <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: "rgba(255,255,255,0.06)", color: "#94A3B8" }}>
+                    {sortedPages.length} / {results.pages.length} pages
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {/* Filter toggle */}
+                  <button
+                    onClick={() => setShowIssueFilters((v) => !v)}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all"
                     style={{
-                      background: "#0B1120",
-                      color: "#E2E8F0",
+                      background: showIssueFilters || hasActiveFilters ? "rgba(0,240,255,0.12)" : "rgba(255,255,255,0.04)",
+                      color: showIssueFilters || hasActiveFilters ? "#00F0FF" : "#94A3B8",
+                      border: `1px solid ${showIssueFilters || hasActiveFilters ? "rgba(0,240,255,0.3)" : "rgba(255,255,255,0.08)"}`,
+                    }}
+                  >
+                    <SlidersHorizontal size={13} />
+                    Filters
+                    {hasActiveFilters && (
+                      <span className="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: "#00F0FF", color: "#0B1120" }}>
+                        {activeIssueFilters.length + (filterGrade !== "all" ? 1 : 0) + (urlSearch.trim() ? 1 : 0)}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Export */}
+                  <button
+                    onClick={handleExport}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium"
+                    style={{
+                      background: "rgba(0,240,255,0.1)",
+                      color: "#00F0FF",
+                      border: "1px solid rgba(0,240,255,0.2)",
+                    }}
+                  >
+                    <Download size={13} /> Export
+                  </button>
+
+                  {/* New Audit */}
+                  <button
+                    onClick={handleReset}
+                    className="px-3 py-1.5 rounded-lg text-sm font-medium"
+                    style={{
+                      background: "transparent",
+                      color: "#64748B",
                       border: "1px solid rgba(255,255,255,0.1)",
                     }}
                   >
-                    <option value="all">All Grades</option>
-                    <option value="A+">A+ Only</option>
-                    <option value="A">A Only</option>
-                    <option value="B">B Only</option>
-                    <option value="C">C Only</option>
-                    <option value="D">D Only</option>
-                    <option value="F">F Only</option>
-                  </select>
+                    New Audit
+                  </button>
                 </div>
-
-                {/* Export */}
-                <button
-                  onClick={handleExport}
-                  className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium"
-                  style={{
-                    background: "rgba(0,240,255,0.1)",
-                    color: "#00F0FF",
-                    border: "1px solid rgba(0,240,255,0.2)",
-                  }}
-                >
-                  <Download size={14} /> Export Report
-                </button>
-
-                {/* New Audit */}
-                <button
-                  onClick={handleReset}
-                  className="px-4 py-1.5 rounded-lg text-sm font-medium"
-                  style={{
-                    background: "transparent",
-                    color: "#64748B",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                  }}
-                >
-                  New Audit
-                </button>
               </div>
+
+              {/* Expandable filter panel */}
+              {showIssueFilters && (
+                <div className="rounded-xl p-4 space-y-4" style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                  {/* URL search + grade filter row */}
+                  <div className="flex items-center gap-3">
+                    <div className="relative flex-1 max-w-xs">
+                      <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "#475569" }} />
+                      <input
+                        type="text"
+                        placeholder="Filter by URL…"
+                        value={urlSearch}
+                        onChange={(e) => setUrlSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-1.5 rounded-lg text-sm outline-none"
+                        style={{
+                          background: "#0B1120",
+                          color: "#E2E8F0",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <ListFilter size={13} style={{ color: "#64748B" }} />
+                      <select
+                        value={filterGrade}
+                        onChange={(e) => setFilterGrade(e.target.value as FilterGrade)}
+                        className="text-sm rounded-lg px-3 py-1.5 outline-none"
+                        style={{
+                          background: "#0B1120",
+                          color: "#E2E8F0",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                        }}
+                      >
+                        <option value="all">All Grades</option>
+                        <option value="A+">A+ Only</option>
+                        <option value="A">A Only</option>
+                        <option value="B">B Only</option>
+                        <option value="C">C Only</option>
+                        <option value="D">D Only</option>
+                        <option value="F">F Only</option>
+                      </select>
+                    </div>
+                    {hasActiveFilters && (
+                      <button
+                        onClick={clearAllFilters}
+                        className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-all"
+                        style={{ color: "#EF4444", border: "1px solid rgba(239,68,68,0.2)", background: "rgba(239,68,68,0.06)" }}
+                      >
+                        <X size={11} /> Clear all
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Issue type chips */}
+                  <div>
+                    <div className="text-[10px] uppercase tracking-widest mb-2" style={{ color: "#475569" }}>Filter by Issue Type</div>
+                    <div className="flex flex-wrap gap-2">
+                      {ISSUE_FILTERS.map((preset) => {
+                        const isActive = activeIssueFilters.includes(preset.label);
+                        // Count how many pages have this issue
+                        const matchCount = results.pages.filter((page) =>
+                          page.issues.some(
+                            (issue) =>
+                              preset.checkNames.includes(issue.name) &&
+                              (preset.severity === "any" || issue.status === "fail")
+                          )
+                        ).length;
+                        if (matchCount === 0) return null;
+                        return (
+                          <button
+                            key={preset.label}
+                            onClick={() => toggleIssueFilter(preset.label)}
+                            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all"
+                            style={{
+                              background: isActive ? "rgba(0,240,255,0.15)" : "rgba(255,255,255,0.05)",
+                              color: isActive ? "#00F0FF" : "#94A3B8",
+                              border: `1px solid ${isActive ? "rgba(0,240,255,0.4)" : "rgba(255,255,255,0.08)"}`,
+                            }}
+                          >
+                            {isActive && <X size={10} />}
+                            {preset.label}
+                            <span
+                              className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                              style={{
+                                background: isActive ? "rgba(0,240,255,0.2)" : "rgba(255,255,255,0.08)",
+                                color: isActive ? "#00F0FF" : "#64748B",
+                              }}
+                            >
+                              {matchCount}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Active filter chips summary (shown even when panel is collapsed) */}
+              {!showIssueFilters && hasActiveFilters && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] text-[#475569] uppercase tracking-widest">Active:</span>
+                  {filterGrade !== "all" && (
+                    <span
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+                      style={{ background: "rgba(0,240,255,0.1)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.2)" }}
+                    >
+                      Grade: {filterGrade}
+                      <button onClick={() => setFilterGrade("all")}><X size={10} /></button>
+                    </span>
+                  )}
+                  {urlSearch.trim() && (
+                    <span
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+                      style={{ background: "rgba(0,240,255,0.1)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.2)" }}
+                    >
+                      URL: "{urlSearch}"
+                      <button onClick={() => setUrlSearch("")}><X size={10} /></button>
+                    </span>
+                  )}
+                  {activeIssueFilters.map((label) => (
+                    <span
+                      key={label}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+                      style={{ background: "rgba(0,240,255,0.1)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.2)" }}
+                    >
+                      {label}
+                      <button onClick={() => toggleIssueFilter(label)}><X size={10} /></button>
+                    </span>
+                  ))}
+                  <button onClick={clearAllFilters} className="text-[10px] text-[#EF4444] hover:underline">Clear all</button>
+                </div>
+              )}
             </div>
 
             {/* Table */}
@@ -802,8 +1006,17 @@ export default function BulkAudit() {
             </table>
 
             {sortedPages.length === 0 && (
-              <div className="text-center py-8 text-[#64748B] text-sm">
-                No pages match the selected filter.
+              <div className="text-center py-10 space-y-2">
+                <div className="text-[#475569] text-sm">No pages match the current filters.</div>
+                {hasActiveFilters && (
+                  <button
+                    onClick={clearAllFilters}
+                    className="text-xs px-3 py-1.5 rounded-lg"
+                    style={{ background: "rgba(0,240,255,0.08)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.2)" }}
+                  >
+                    Clear all filters
+                  </button>
+                )}
               </div>
             )}
           </div>
