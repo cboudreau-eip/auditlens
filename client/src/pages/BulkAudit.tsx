@@ -23,7 +23,17 @@ import {
   ExternalLink,
   X,
   SlidersHorizontal,
+  FileCode,
+  FileSpreadsheet,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
 
 type InputMode = "sitemap" | "urllist";
@@ -232,33 +242,35 @@ export default function BulkAudit() {
     }
   };
 
-  const handleExport = () => {
-    if (!results) return;
+  // ── Shared export helpers ─────────────────────────────────────────────────
 
-    // Export only the currently visible (filtered) pages
+  /** Compute the common export payload (filtered pages + summary stats) */
+  const buildExportPayload = () => {
+    if (!results) return null;
     const pagesToExport = sortedPages;
     const isFiltered = hasActiveFilters;
-
-    // Build active filter description for the report subtitle
     const filterParts: string[] = [];
     if (filterGrade !== "all") filterParts.push(`Grade: ${filterGrade}`);
     if (urlSearch.trim()) filterParts.push(`URL contains "${urlSearch.trim()}"`);
     if (activeIssueFilters.length > 0) filterParts.push(activeIssueFilters.join(" + "));
-    const filterDesc = filterParts.length > 0 ? ` &nbsp;·&nbsp; Filters: ${filterParts.join(" &amp; ")}` : "";
-
-    // Compute summary stats from the exported pages only
     const exportedSuccessful = pagesToExport.filter((p) => !p.error);
     const exportedFailed = pagesToExport.filter((p) => !!p.error).length;
     const exportedAvgScore =
       exportedSuccessful.length > 0
         ? Math.round(exportedSuccessful.reduce((s, p) => s + p.overallScore, 0) / exportedSuccessful.length)
         : 0;
+    return { pagesToExport, isFiltered, filterParts, exportedSuccessful, exportedFailed, exportedAvgScore };
+  };
 
-    // Build a formatted HTML report for export
+  // ── HTML export ────────────────────────────────────────────────────────────
+  const handleExportHTML = () => {
+    const payload = buildExportPayload();
+    if (!payload || !results) return;
+    const { pagesToExport, isFiltered, filterParts, exportedSuccessful, exportedFailed, exportedAvgScore } = payload;
+    const filterDesc = filterParts.length > 0 ? ` &nbsp;·&nbsp; Filters: ${filterParts.join(" &amp; ")}` : "";
     const gradeColors: Record<string, string> = {
       "A+": "#00F0FF", A: "#00F0FF", B: "#34D399", C: "#FBBF24", D: "#F97316", F: "#EF4444",
     };
-
     let html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>AuditLens Bulk Audit Report</title>
 <style>
@@ -294,7 +306,6 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
   <div class="summary-card"><div class="value">${exportedSuccessful.length}</div><div class="label">Successful</div></div>
   <div class="summary-card"><div class="value">${exportedFailed}</div><div class="label">Failed</div></div>
 </div>`;
-
     if (results.topIssues.length > 0 && !isFiltered) {
       const maxCount = results.topIssues[0].count;
       html += `<div class="top-issues"><h2>Top Issues Across All Pages</h2>`;
@@ -304,7 +315,6 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
       }
       html += `</div>`;
     }
-
     html += `<table><thead><tr><th>URL</th><th>Score</th><th>Grade</th><th>Passed</th><th>Warnings</th><th>Failed</th><th>Key Issues</th></tr></thead><tbody>`;
     for (const page of pagesToExport) {
       const gc = gradeColors[page.grade] || "#EF4444";
@@ -323,7 +333,6 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
       </tr>`;
     }
     html += `</tbody></table></body></html>`;
-
     const blob = new Blob([html], { type: "text/html" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -332,6 +341,246 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  // ── PDF export ─────────────────────────────────────────────────────────────
+  const handleExportPDF = async () => {
+    const payload = buildExportPayload();
+    if (!payload || !results) return;
+    const { pagesToExport, isFiltered, filterParts, exportedAvgScore, exportedFailed } = payload;
+    const { jsPDF } = await import("jspdf");
+    const autoTable = (await import("jspdf-autotable")).default;
+    const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+    const dateStr = new Date().toLocaleString();
+    const cyan: [number, number, number] = [0, 240, 255];
+    const dark: [number, number, number] = [11, 17, 32];
+    const slate: [number, number, number] = [100, 116, 139];
+    // Background
+    doc.setFillColor(...dark);
+    doc.rect(0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight(), "F");
+    // Title
+    doc.setTextColor(...cyan);
+    doc.setFontSize(20);
+    doc.setFont("helvetica", "bold");
+    doc.text("AuditLens Bulk Audit Report", 40, 44);
+    // Subtitle
+    doc.setTextColor(...slate);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    const subtitle = `Generated ${dateStr}  ·  ${pagesToExport.length} of ${results.totalPages} pages${
+      filterParts.length > 0 ? "  ·  Filters: " + filterParts.join(" & ") : ""
+    }`;
+    doc.text(subtitle, 40, 58);
+    if (isFiltered) {
+      doc.setTextColor(251, 191, 36);
+      doc.text(`⚠ Filtered report — ${results.totalPages - pagesToExport.length} page(s) excluded`, 40, 70);
+    }
+    // Summary boxes
+    const summaryY = isFiltered ? 82 : 70;
+    const summaryItems = [
+      { label: "Avg Score", value: String(exportedAvgScore) },
+      { label: "Pages", value: String(pagesToExport.length) },
+      { label: "Successful", value: String(pagesToExport.length - exportedFailed) },
+      { label: "Failed", value: String(exportedFailed) },
+    ];
+    summaryItems.forEach((item, i) => {
+      const x = 40 + i * 130;
+      doc.setFillColor(19, 27, 46);
+      doc.roundedRect(x, summaryY, 120, 36, 4, 4, "F");
+      doc.setTextColor(...cyan);
+      doc.setFontSize(16);
+      doc.setFont("helvetica", "bold");
+      doc.text(item.value, x + 60, summaryY + 18, { align: "center" });
+      doc.setTextColor(...slate);
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "normal");
+      doc.text(item.label.toUpperCase(), x + 60, summaryY + 28, { align: "center" });
+    });
+    // Table
+    const gradeColor = (g: string): [number, number, number] => {
+      if (g === "A+" || g === "A") return [0, 240, 255];
+      if (g === "B") return [52, 211, 153];
+      if (g === "C") return [251, 191, 36];
+      if (g === "D") return [249, 115, 22];
+      return [239, 68, 68];
+    };
+    const tableRows = pagesToExport.map((p) => [
+      p.url.replace(/^https?:\/\//, "").slice(0, 60),
+      p.error ? "ERR" : String(p.overallScore),
+      p.error ? "ERR" : p.grade,
+      String(p.passed),
+      String(p.warnings),
+      String(p.failed),
+      p.error ? p.error.slice(0, 40) : p.issues.slice(0, 2).map((i) => i.name).join(", ") || "None",
+    ]);
+    autoTable(doc, {
+      startY: summaryY + 48,
+      head: [["URL", "Score", "Grade", "Passed", "Warnings", "Failed", "Key Issues"]],
+      body: tableRows,
+      theme: "plain",
+      styles: { fontSize: 7.5, textColor: [226, 232, 240], fillColor: [19, 27, 46], cellPadding: 5 },
+      headStyles: { fillColor: [15, 23, 42], textColor: [100, 116, 139], fontSize: 7, fontStyle: "bold" },
+      alternateRowStyles: { fillColor: [15, 23, 42] },
+      columnStyles: {
+        0: { cellWidth: 200 },
+        1: { cellWidth: 40, halign: "center" },
+        2: { cellWidth: 40, halign: "center" },
+        3: { cellWidth: 45, halign: "center" },
+        4: { cellWidth: 55, halign: "center" },
+        5: { cellWidth: 45, halign: "center" },
+        6: { cellWidth: "auto" },
+      },
+      didParseCell: (data) => {
+        if (data.section === "body" && data.column.index === 2) {
+          const grade = String(data.cell.raw);
+          const [r, g, b] = gradeColor(grade);
+          data.cell.styles.textColor = [r, g, b];
+          data.cell.styles.fontStyle = "bold";
+        }
+      },
+      willDrawPage: (data) => {
+        doc.setFillColor(...dark);
+        doc.rect(0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight(), "F");
+      },
+    });
+    doc.save(`auditlens-bulk-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
+
+  // ── XLSX export ────────────────────────────────────────────────────────────
+  const handleExportXLSX = async () => {
+    const payload = buildExportPayload();
+    if (!payload || !results) return;
+    const { pagesToExport, isFiltered, filterParts, exportedAvgScore, exportedFailed } = payload;
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "AuditLens";
+    wb.created = new Date();
+    // ── Summary sheet ──
+    const summarySheet = wb.addWorksheet("Summary");
+    summarySheet.columns = [
+      { header: "Metric", key: "metric", width: 28 },
+      { header: "Value", key: "value", width: 20 },
+    ];
+    summarySheet.getRow(1).eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: "FF00F0FF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F172A" } };
+    });
+    const summaryRows = [
+      { metric: "Report Generated", value: new Date().toLocaleString() },
+      { metric: "Pages in Report", value: pagesToExport.length },
+      { metric: "Total Pages Audited", value: results.totalPages },
+      { metric: "Filtered", value: isFiltered ? "Yes" : "No" },
+      ...(filterParts.length > 0 ? [{ metric: "Active Filters", value: filterParts.join(" & ") }] : []),
+      { metric: "Average Score", value: exportedAvgScore },
+      { metric: "Successful Pages", value: pagesToExport.length - exportedFailed },
+      { metric: "Failed Pages", value: exportedFailed },
+    ];
+    summarySheet.addRows(summaryRows);
+    summarySheet.eachRow((row) => {
+      row.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF131B2E" } };
+        cell.font = { color: { argb: "FFE2E8F0" } };
+        cell.border = { bottom: { style: "thin", color: { argb: "FF1E293B" } } };
+      });
+    });
+    // ── Pages sheet ──
+    const pagesSheet = wb.addWorksheet("Pages");
+    pagesSheet.columns = [
+      { header: "URL", key: "url", width: 60 },
+      { header: "Score", key: "score", width: 10 },
+      { header: "Grade", key: "grade", width: 10 },
+      { header: "Passed", key: "passed", width: 10 },
+      { header: "Warnings", key: "warnings", width: 12 },
+      { header: "Failed", key: "failed", width: 10 },
+      { header: "Key Issues", key: "issues", width: 50 },
+      { header: "Error", key: "error", width: 40 },
+    ];
+    const pagesHeaderRow = pagesSheet.getRow(1);
+    pagesHeaderRow.eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: "FF64748B" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F172A" } };
+      cell.border = { bottom: { style: "medium", color: { argb: "FF00F0FF" } } };
+    });
+    const gradeArgb: Record<string, string> = {
+      "A+": "FF00F0FF", A: "FF00F0FF", B: "FF34D399", C: "FFFBBF24", D: "FFF97316", F: "FFEF4444",
+    };
+    pagesToExport.forEach((page, idx) => {
+      const row = pagesSheet.addRow({
+        url: page.url,
+        score: page.error ? "ERR" : page.overallScore,
+        grade: page.error ? "ERR" : page.grade,
+        passed: page.passed,
+        warnings: page.warnings,
+        failed: page.failed,
+        issues: page.error ? "" : page.issues.slice(0, 5).map((i) => i.name).join(", "),
+        error: page.error ?? "",
+      });
+      const bg = idx % 2 === 0 ? "FF131B2E" : "FF0F172A";
+      row.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bg } };
+        cell.font = { color: { argb: "FFE2E8F0" } };
+        cell.border = { bottom: { style: "thin", color: { argb: "FF1E293B" } } };
+      });
+      // Colour the grade cell
+      if (!page.error) {
+        const gradeCell = row.getCell("grade");
+        gradeCell.font = { bold: true, color: { argb: gradeArgb[page.grade] ?? "FFEF4444" } };
+      }
+      // Colour failed count red if > 0
+      if (page.failed > 0) {
+        row.getCell("failed").font = { color: { argb: "FFEF4444" } };
+      }
+    });
+    // ── Issues sheet ──
+    const issuesSheet = wb.addWorksheet("All Issues");
+    issuesSheet.columns = [
+      { header: "URL", key: "url", width: 60 },
+      { header: "Check", key: "check", width: 28 },
+      { header: "Status", key: "status", width: 12 },
+      { header: "Score", key: "score", width: 10 },
+      { header: "Message", key: "message", width: 60 },
+    ];
+    issuesSheet.getRow(1).eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: "FF64748B" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F172A" } };
+      cell.border = { bottom: { style: "medium", color: { argb: "FF00F0FF" } } };
+    });
+    let issueRowIdx = 0;
+    for (const page of pagesToExport) {
+      for (const issue of page.issues) {
+        const row = issuesSheet.addRow({
+          url: page.url,
+          check: issue.name,
+          status: issue.status,
+          score: issue.score,
+          message: issue.message,
+        });
+        const bg = issueRowIdx % 2 === 0 ? "FF131B2E" : "FF0F172A";
+        row.eachCell((cell) => {
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bg } };
+          cell.font = { color: { argb: "FFE2E8F0" } };
+          cell.border = { bottom: { style: "thin", color: { argb: "FF1E293B" } } };
+        });
+        const statusCell = row.getCell("status");
+        statusCell.font = {
+          bold: true,
+          color: { argb: issue.status === "fail" ? "FFEF4444" : "FFFBBF24" },
+        };
+        issueRowIdx++;
+      }
+    }
+    // Write and download
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `auditlens-bulk-report-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Keep a unified alias for legacy callers (none remain, but keeps diff minimal)
+  const handleExport = handleExportHTML;
 
   return (
     <div className="min-h-screen" style={{ background: "#0B1120" }}>
@@ -703,18 +952,56 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                     )}
                   </button>
 
-                  {/* Export */}
-                  <button
-                    onClick={handleExport}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium"
-                    style={{
-                      background: "rgba(0,240,255,0.1)",
-                      color: "#00F0FF",
-                      border: "1px solid rgba(0,240,255,0.2)",
-                    }}
-                  >
-                    <Download size={13} /> Export
-                  </button>
+                  {/* Export — format picker */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium"
+                        style={{
+                          background: "rgba(0,240,255,0.1)",
+                          color: "#00F0FF",
+                          border: "1px solid rgba(0,240,255,0.2)",
+                        }}
+                      >
+                        <Download size={13} />
+                        Export
+                        <ChevronDown size={12} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="end"
+                      className="w-44"
+                      style={{ background: "#131B2E", border: "1px solid rgba(0,240,255,0.15)" }}
+                    >
+                      <DropdownMenuLabel className="text-xs text-[#64748B] uppercase tracking-wider">
+                        {hasActiveFilters
+                          ? `${sortedPages.length} filtered page${sortedPages.length !== 1 ? "s" : ""}`
+                          : `All ${results?.totalPages ?? 0} pages`}
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator style={{ background: "rgba(0,240,255,0.1)" }} />
+                      <DropdownMenuItem
+                        onClick={handleExportHTML}
+                        className="flex items-center gap-2 cursor-pointer text-[#E2E8F0] focus:bg-[#1E293B] focus:text-[#00F0FF]"
+                      >
+                        <FileCode size={14} className="text-[#00F0FF]" />
+                        HTML Report
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={handleExportPDF}
+                        className="flex items-center gap-2 cursor-pointer text-[#E2E8F0] focus:bg-[#1E293B] focus:text-[#00F0FF]"
+                      >
+                        <FileText size={14} className="text-[#EF4444]" />
+                        PDF Report
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={handleExportXLSX}
+                        className="flex items-center gap-2 cursor-pointer text-[#E2E8F0] focus:bg-[#1E293B] focus:text-[#00F0FF]"
+                      >
+                        <FileSpreadsheet size={14} className="text-[#34D399]" />
+                        Excel (.xlsx)
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
 
                   {/* New Audit */}
                   <button

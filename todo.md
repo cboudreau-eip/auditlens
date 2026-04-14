@@ -185,3 +185,6 @@
 
 ## Bug Fixes (Round 2)
 - [x] Fix Bulk Audit export to respect active filters — export only filtered/visible pages, not all pages
+
+## Bulk Audit Export Enhancements
+- [x] Replace instant HTML export with a format picker dropdown: HTML, PDF, XLSX options
