@@ -6,6 +6,7 @@
  * Inactive icons: desaturated/dimmed gradient
  * Uses wouter for client-side navigation
  */
+import React from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
@@ -177,32 +178,21 @@ export default function Sidebar() {
             );
 
             return (
-              <li key={item.label} className="relative">
-                {isActive && (
-                  <div
-                    className="absolute left-[-12px] top-1/2 -translate-y-1/2 w-[3px] h-8 rounded-r-full"
-                    style={{
-                      background: "#00E5FF",
-                      boxShadow: "0 0 8px rgba(0, 229, 255, 0.5)",
-                    }}
-                  />
-                )}
-                {isPlaceholder ? (
-                  <button
-                    onClick={() => toast("Feature coming soon")}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                      isActive
-                        ? "text-[#00E5FF]"
-                        : "text-[#94A3B8] hover:text-[#CBD5E1] hover:bg-white/[0.03]"
-                    }`}
-                    style={isActive ? { background: "rgba(0, 229, 255, 0.08)" } : {}}
-                  >
-                    {inner}
-                  </button>
-                ) : (
-                  <Link href={item.path}>
+              <React.Fragment key={item.label}>
+                <li className="relative">
+                  {isActive && (
                     <div
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+                      className="absolute left-[-12px] top-1/2 -translate-y-1/2 w-[3px] h-8 rounded-r-full"
+                      style={{
+                        background: "#00E5FF",
+                        boxShadow: "0 0 8px rgba(0, 229, 255, 0.5)",
+                      }}
+                    />
+                  )}
+                  {isPlaceholder ? (
+                    <button
+                      onClick={() => toast("Feature coming soon")}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
                         isActive
                           ? "text-[#00E5FF]"
                           : "text-[#94A3B8] hover:text-[#CBD5E1] hover:bg-white/[0.03]"
@@ -210,10 +200,35 @@ export default function Sidebar() {
                       style={isActive ? { background: "rgba(0, 229, 255, 0.08)" } : {}}
                     >
                       {inner}
-                    </div>
-                  </Link>
+                    </button>
+                  ) : (
+                    <Link href={item.path}>
+                      <div
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+                          isActive
+                            ? "text-[#00E5FF]"
+                            : "text-[#94A3B8] hover:text-[#CBD5E1] hover:bg-white/[0.03]"
+                        }`}
+                        style={isActive ? { background: "rgba(0, 229, 255, 0.08)" } : {}}
+                      >
+                        {inner}
+                      </div>
+                    </Link>
+                  )}
+                </li>
+                {/* Separator after Projects group (Dashboard + Projects) */}
+                {item.label === "Projects" && (
+                  <li aria-hidden="true">
+                    <div
+                      className="my-2 mx-3"
+                      style={{
+                        height: "1px",
+                        background: "linear-gradient(to right, rgba(0,229,255,0.18), rgba(168,85,247,0.12), transparent)",
+                      }}
+                    />
+                  </li>
                 )}
-              </li>
+              </React.Fragment>
             );
           })}
         </ul>

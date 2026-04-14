@@ -191,3 +191,4 @@
 
 ## UI Tweaks
 - [x] Move Projects nav item to directly below Dashboard in the sidebar
+- [x] Add visual separator below Projects in sidebar to group Dashboard + Projects together
