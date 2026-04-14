@@ -188,3 +188,6 @@
 
 ## Bulk Audit Export Enhancements
 - [x] Replace instant HTML export with a format picker dropdown: HTML, PDF, XLSX options
+
+## UI Tweaks
+- [x] Move Projects nav item to directly below Dashboard in the sidebar

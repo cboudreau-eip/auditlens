@@ -33,6 +33,8 @@ import { toast } from "sonner";
 const navItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/",
     active: ["#00E5FF", "#A855F7"], dimmed: ["#0891A2", "#5B21B6"] },
+  { icon: FolderOpen, label: "Projects", path: "/projects",
+    active: ["#2DD4BF", "#4ADE80"], dimmed: ["#115E59", "#166534"] },
   { icon: Key, label: "Keywords", path: "/keywords",
     active: ["#FCD34D", "#F97316"], dimmed: ["#A16207", "#9A3412"] },
   { icon: Search, label: "Site Audit", path: "/site-audit",
@@ -47,8 +49,6 @@ const navItems = [
     active: ["#FB7185", "#FF4D6A"], dimmed: ["#9F1239", "#881337"] },
   { icon: Copy, label: "Duplicates", path: "/duplicates",
     active: ["#C084FC", "#F472B6"], dimmed: ["#6B21A8", "#9D174D"] },
-  { icon: FolderOpen, label: "Projects", path: "/projects",
-    active: ["#2DD4BF", "#4ADE80"], dimmed: ["#115E59", "#166534"] },
   { icon: Users, label: "Competitors", path: "/competitors",
     active: ["#60A5FA", "#3B82F6"], dimmed: ["#1E40AF", "#1D4ED8"] },
   { icon: BarChart3, label: "Reports", path: "/reports",
