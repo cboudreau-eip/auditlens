@@ -235,6 +235,25 @@ export default function BulkAudit() {
   const handleExport = () => {
     if (!results) return;
 
+    // Export only the currently visible (filtered) pages
+    const pagesToExport = sortedPages;
+    const isFiltered = hasActiveFilters;
+
+    // Build active filter description for the report subtitle
+    const filterParts: string[] = [];
+    if (filterGrade !== "all") filterParts.push(`Grade: ${filterGrade}`);
+    if (urlSearch.trim()) filterParts.push(`URL contains "${urlSearch.trim()}"`);
+    if (activeIssueFilters.length > 0) filterParts.push(activeIssueFilters.join(" + "));
+    const filterDesc = filterParts.length > 0 ? ` &nbsp;·&nbsp; Filters: ${filterParts.join(" &amp; ")}` : "";
+
+    // Compute summary stats from the exported pages only
+    const exportedSuccessful = pagesToExport.filter((p) => !p.error);
+    const exportedFailed = pagesToExport.filter((p) => !!p.error).length;
+    const exportedAvgScore =
+      exportedSuccessful.length > 0
+        ? Math.round(exportedSuccessful.reduce((s, p) => s + p.overallScore, 0) / exportedSuccessful.length)
+        : 0;
+
     // Build a formatted HTML report for export
     const gradeColors: Record<string, string> = {
       "A+": "#00F0FF", A: "#00F0FF", B: "#34D399", C: "#FBBF24", D: "#F97316", F: "#EF4444",
@@ -246,7 +265,8 @@ export default function BulkAudit() {
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: 'Inter', 'Segoe UI', sans-serif; background: #0B1120; color: #E2E8F0; padding: 40px; }
   h1 { color: #00F0FF; font-size: 28px; margin-bottom: 8px; }
-  .subtitle { color: #64748B; margin-bottom: 32px; font-size: 14px; }
+  .subtitle { color: #64748B; margin-bottom: 8px; font-size: 14px; }
+  .filter-notice { color: #FBBF24; font-size: 12px; margin-bottom: 24px; padding: 8px 14px; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.2); border-radius: 8px; display: inline-block; }
   .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
   .summary-card { background: #131B2E; border: 1px solid rgba(0,240,255,0.1); border-radius: 12px; padding: 20px; text-align: center; }
   .summary-card .value { font-size: 32px; font-weight: 700; color: #00F0FF; }
@@ -266,15 +286,16 @@ export default function BulkAudit() {
   .issue-bar .count { font-size: 13px; color: #64748B; }
 </style></head><body>
 <h1>AuditLens Bulk Audit Report</h1>
-<div class="subtitle">Generated ${new Date().toLocaleString()} | ${results.totalPages} pages audited</div>
+<div class="subtitle">Generated ${new Date().toLocaleString()} &nbsp;·&nbsp; ${pagesToExport.length} of ${results.totalPages} pages${filterDesc}</div>
+${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active filters. ${results.totalPages - pagesToExport.length} page(s) were excluded.</div>` : ""}
 <div class="summary-grid">
-  <div class="summary-card"><div class="value">${results.averageScore}</div><div class="label">Average Score</div></div>
-  <div class="summary-card"><div class="value">${results.totalPages}</div><div class="label">Pages Audited</div></div>
-  <div class="summary-card"><div class="value">${results.totalPages - results.failedPages}</div><div class="label">Successful</div></div>
-  <div class="summary-card"><div class="value">${results.failedPages}</div><div class="label">Failed</div></div>
+  <div class="summary-card"><div class="value">${exportedAvgScore}</div><div class="label">Average Score</div></div>
+  <div class="summary-card"><div class="value">${pagesToExport.length}</div><div class="label">Pages in Report</div></div>
+  <div class="summary-card"><div class="value">${exportedSuccessful.length}</div><div class="label">Successful</div></div>
+  <div class="summary-card"><div class="value">${exportedFailed}</div><div class="label">Failed</div></div>
 </div>`;
 
-    if (results.topIssues.length > 0) {
+    if (results.topIssues.length > 0 && !isFiltered) {
       const maxCount = results.topIssues[0].count;
       html += `<div class="top-issues"><h2>Top Issues Across All Pages</h2>`;
       for (const issue of results.topIssues) {
@@ -285,7 +306,7 @@ export default function BulkAudit() {
     }
 
     html += `<table><thead><tr><th>URL</th><th>Score</th><th>Grade</th><th>Passed</th><th>Warnings</th><th>Failed</th><th>Key Issues</th></tr></thead><tbody>`;
-    for (const page of results.pages) {
+    for (const page of pagesToExport) {
       const gc = gradeColors[page.grade] || "#EF4444";
       const issuesHtml = page.issues
         .slice(0, 3)

@@ -182,3 +182,6 @@
 - [x] Add filter bar to Bulk Audit results table: filter by issue type (meta title, description, schema, H1, canonical, etc.)
 - [x] Add column sorting to Bulk Audit results table (click column header to sort asc/desc)
 - [x] Add active filter chips/badges showing which filters are applied with a clear-all button
+
+## Bug Fixes (Round 2)
+- [x] Fix Bulk Audit export to respect active filters — export only filtered/visible pages, not all pages
