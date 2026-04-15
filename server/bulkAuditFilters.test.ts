@@ -272,3 +272,137 @@ describe("combined filters", () => {
     expect(result[0].url).toBe("https://example.com/multi");
   });
 });
+
+// ── Date filter helpers (mirrors BulkAudit.tsx sortedPages logic) ────────────
+
+interface BulkPageResultWithDate extends BulkPageResult {
+  contentDate?: string;
+}
+
+function applyDateFilter(
+  pages: BulkPageResultWithDate[],
+  dateFrom: string,
+  dateTo: string,
+  noDateFilter: boolean
+): BulkPageResultWithDate[] {
+  if (noDateFilter) {
+    return pages.filter((p) => !p.contentDate);
+  }
+  let result = [...pages];
+  if (dateFrom) {
+    const from = new Date(dateFrom).getTime();
+    result = result.filter((p) => p.contentDate && new Date(p.contentDate).getTime() >= from);
+  }
+  if (dateTo) {
+    const to = new Date(dateTo).getTime() + 86400000 - 1;
+    result = result.filter((p) => p.contentDate && new Date(p.contentDate).getTime() <= to);
+  }
+  return result;
+}
+
+// ── Date filter fixtures ─────────────────────────────────────────────────────
+
+function makePageWithDate(url: string, contentDate?: string): BulkPageResultWithDate {
+  return {
+    url,
+    overallScore: 80,
+    grade: "A",
+    passed: 20,
+    warnings: 0,
+    failed: 0,
+    totalChecks: 24,
+    fetchedAt: new Date().toISOString(),
+    issues: [],
+    contentDate,
+  };
+}
+
+const pageOld2022 = makePageWithDate("https://example.com/old-2022", "2022-03-15T00:00:00.000Z");
+const pageMid2023 = makePageWithDate("https://example.com/mid-2023", "2023-07-01T00:00:00.000Z");
+const pageNew2024 = makePageWithDate("https://example.com/new-2024", "2024-11-20T00:00:00.000Z");
+const pageNoDate  = makePageWithDate("https://example.com/no-date", undefined);
+
+const datedPages = [pageOld2022, pageMid2023, pageNew2024, pageNoDate];
+
+// ── Date filter tests ────────────────────────────────────────────────────────
+
+describe("applyDateFilter — no filter active", () => {
+  it("returns all pages when no date filter is set", () => {
+    expect(applyDateFilter(datedPages, "", "", false)).toHaveLength(4);
+  });
+});
+
+describe("applyDateFilter — noDateFilter chip", () => {
+  it("returns only pages without a contentDate", () => {
+    const result = applyDateFilter(datedPages, "", "", true);
+    expect(result).toHaveLength(1);
+    expect(result[0].url).toBe("https://example.com/no-date");
+  });
+
+  it("noDateFilter excludes pages with a contentDate", () => {
+    const result = applyDateFilter(datedPages, "", "", true);
+    expect(result.every((p) => !p.contentDate)).toBe(true);
+  });
+});
+
+describe("applyDateFilter — dateFrom only", () => {
+  it("returns pages on or after the from date", () => {
+    const result = applyDateFilter(datedPages, "2023-01-01", "", false);
+    const urls = result.map((p) => p.url);
+    expect(urls).toContain("https://example.com/mid-2023");
+    expect(urls).toContain("https://example.com/new-2024");
+    expect(urls).not.toContain("https://example.com/old-2022");
+    expect(urls).not.toContain("https://example.com/no-date");
+  });
+
+  it("includes pages exactly on the from date", () => {
+    const result = applyDateFilter(datedPages, "2022-03-15", "", false);
+    expect(result.map((p) => p.url)).toContain("https://example.com/old-2022");
+  });
+});
+
+describe("applyDateFilter — dateTo only", () => {
+  it("returns pages on or before the to date (inclusive full day)", () => {
+    const result = applyDateFilter(datedPages, "", "2023-12-31", false);
+    const urls = result.map((p) => p.url);
+    expect(urls).toContain("https://example.com/old-2022");
+    expect(urls).toContain("https://example.com/mid-2023");
+    expect(urls).not.toContain("https://example.com/new-2024");
+    expect(urls).not.toContain("https://example.com/no-date");
+  });
+});
+
+describe("applyDateFilter — dateFrom + dateTo range", () => {
+  it("returns only pages within the date range", () => {
+    const result = applyDateFilter(datedPages, "2023-01-01", "2023-12-31", false);
+    expect(result).toHaveLength(1);
+    expect(result[0].url).toBe("https://example.com/mid-2023");
+  });
+
+  it("returns empty when no pages fall in the range", () => {
+    const result = applyDateFilter(datedPages, "2020-01-01", "2021-12-31", false);
+    expect(result).toHaveLength(0);
+  });
+
+  it("returns all dated pages when range spans all dates", () => {
+    const result = applyDateFilter(datedPages, "2020-01-01", "2025-12-31", false);
+    // pageNoDate has no contentDate so it's excluded even with a wide range
+    expect(result).toHaveLength(3);
+    expect(result.map((p) => p.url)).not.toContain("https://example.com/no-date");
+  });
+});
+
+describe("applyDateFilter — combined with issue filters", () => {
+  it("date filter and issue filter can be chained", () => {
+    const pageWithIssueAndDate: BulkPageResultWithDate = {
+      ...makePageWithDate("https://example.com/issue-and-date", "2023-05-10T00:00:00.000Z"),
+      issues: [{ name: "Title Tag", status: "fail", score: 0, message: "Missing title" }],
+    };
+    const pages = [...datedPages, pageWithIssueAndDate];
+    // First apply date filter (2023 range), then issue filter
+    const dateFiltered = applyDateFilter(pages, "2023-01-01", "2023-12-31", false);
+    const issueFiltered = applyIssueFilters(dateFiltered as BulkPageResult[], ["Missing Title"]);
+    expect(issueFiltered).toHaveLength(1);
+    expect(issueFiltered[0].url).toBe("https://example.com/issue-and-date");
+  });
+});

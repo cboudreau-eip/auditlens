@@ -16,6 +16,8 @@ export interface BulkPageResult {
   failed: number;
   totalChecks: number;
   fetchedAt: string;
+  /** ISO date string from article:modified_time / last-modified meta tags, if present */
+  contentDate?: string;
   /** Key issues — only warnings and failures */
   issues: { name: string; status: "warning" | "fail"; score: number; message: string }[];
   error?: string;
@@ -123,6 +125,19 @@ function condensResult(result: AuditResult): BulkPageResult {
       message: c.message,
     }));
 
+  // Extract content date from the content-freshness check
+  // The check stores the raw ISO date string in its message when found
+  const freshCheck = result.checks.find((c) => c.id === "content-freshness");
+  let contentDate: string | undefined;
+  if (freshCheck?.details && freshCheck.details.startsWith("Last modified date:")) {
+    // Parse the human-readable date back to an ISO string
+    const dateStr = freshCheck.details.replace("Last modified date: ", "").trim();
+    const parsed = new Date(dateStr);
+    if (!isNaN(parsed.getTime())) {
+      contentDate = parsed.toISOString();
+    }
+  }
+
   return {
     url: result.url,
     overallScore: result.overallScore,
@@ -132,6 +147,7 @@ function condensResult(result: AuditResult): BulkPageResult {
     failed: result.failed,
     totalChecks: result.totalChecks,
     fetchedAt: result.fetchedAt,
+    contentDate,
     issues,
   };
 }

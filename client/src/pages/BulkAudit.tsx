@@ -25,6 +25,7 @@ import {
   SlidersHorizontal,
   FileCode,
   FileSpreadsheet,
+  CalendarDays,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -73,6 +74,8 @@ interface BulkPageResult {
   failed: number;
   totalChecks: number;
   fetchedAt: string;
+  /** ISO date string from article:modified_time / last-modified meta tags, if present */
+  contentDate?: string;
   issues: { name: string; status: "warning" | "fail"; score: number; message: string }[];
   error?: string;
 }
@@ -123,6 +126,10 @@ export default function BulkAudit() {
   const [urlSearch, setUrlSearch] = useState("");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [showIssueFilters, setShowIssueFilters] = useState(false);
+  // Date range filter: ISO date strings (YYYY-MM-DD) or empty
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [noDateFilter, setNoDateFilter] = useState(false);
 
   const parseSitemapMutation = trpc.seo.parseSitemap.useMutation();
   const parseUrlListMutation = trpc.seo.parseUrlList.useMutation();
@@ -185,9 +192,13 @@ export default function BulkAudit() {
     setActiveIssueFilters([]);
     setFilterGrade("all");
     setUrlSearch("");
+    setDateFrom("");
+    setDateTo("");
+    setNoDateFilter(false);
   };
 
-  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "";
+  const hasActiveDateFilter = dateFrom !== "" || dateTo !== "" || noDateFilter;
+  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "" || hasActiveDateFilter;
 
   // Sorted & filtered pages
   const sortedPages = useMemo(() => {
@@ -220,6 +231,22 @@ export default function BulkAudit() {
       );
     }
 
+    // Date range filter
+    if (noDateFilter) {
+      // Show only pages with no content date
+      pages = pages.filter((p) => !p.contentDate);
+    } else {
+      if (dateFrom) {
+        const from = new Date(dateFrom).getTime();
+        pages = pages.filter((p) => p.contentDate && new Date(p.contentDate).getTime() >= from);
+      }
+      if (dateTo) {
+        // Include the full "to" day
+        const to = new Date(dateTo).getTime() + 86400000 - 1;
+        pages = pages.filter((p) => p.contentDate && new Date(p.contentDate).getTime() <= to);
+      }
+    }
+
     pages.sort((a, b) => {
       let aVal: any = a[sortField];
       let bVal: any = b[sortField];
@@ -231,7 +258,7 @@ export default function BulkAudit() {
     });
 
     return pages;
-  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters]);
+  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters, dateFrom, dateTo, noDateFilter]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -1070,6 +1097,65 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                     )}
                   </div>
 
+                  {/* Date range filter */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <CalendarDays size={12} style={{ color: "#475569" }} />
+                      <div className="text-[10px] uppercase tracking-widest" style={{ color: "#475569" }}>Filter by Content Date</div>
+                    </div>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-[#64748B]">From</span>
+                        <input
+                          type="date"
+                          value={dateFrom}
+                          onChange={(e) => { setDateFrom(e.target.value); setNoDateFilter(false); }}
+                          className="text-sm rounded-lg px-3 py-1.5 outline-none"
+                          style={{ background: "#0B1120", color: "#E2E8F0", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" }}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-[#64748B]">To</span>
+                        <input
+                          type="date"
+                          value={dateTo}
+                          onChange={(e) => { setDateTo(e.target.value); setNoDateFilter(false); }}
+                          className="text-sm rounded-lg px-3 py-1.5 outline-none"
+                          style={{ background: "#0B1120", color: "#E2E8F0", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" }}
+                        />
+                      </div>
+                      <button
+                        onClick={() => { setNoDateFilter((v) => !v); setDateFrom(""); setDateTo(""); }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                        style={{
+                          background: noDateFilter ? "rgba(251,191,36,0.15)" : "rgba(255,255,255,0.04)",
+                          color: noDateFilter ? "#FBBF24" : "#94A3B8",
+                          border: `1px solid ${noDateFilter ? "rgba(251,191,36,0.4)" : "rgba(255,255,255,0.08)"}`,
+                        }}
+                      >
+                        {noDateFilter && <X size={10} />}
+                        No Date Found
+                        <span
+                          className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                          style={{
+                            background: noDateFilter ? "rgba(251,191,36,0.2)" : "rgba(255,255,255,0.08)",
+                            color: noDateFilter ? "#FBBF24" : "#64748B",
+                          }}
+                        >
+                          {results.pages.filter((p) => !p.contentDate).length}
+                        </span>
+                      </button>
+                      {hasActiveDateFilter && (
+                        <button
+                          onClick={() => { setDateFrom(""); setDateTo(""); setNoDateFilter(false); }}
+                          className="text-xs text-[#EF4444] hover:underline"
+                        >
+                          Clear dates
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   {/* Issue type chips */}
                   <div>
                     <div className="text-[10px] uppercase tracking-widest mb-2" style={{ color: "#475569" }}>Filter by Issue Type</div>
@@ -1147,6 +1233,25 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                       <button onClick={() => toggleIssueFilter(label)}><X size={10} /></button>
                     </span>
                   ))}
+                  {noDateFilter && (
+                    <span
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+                      style={{ background: "rgba(251,191,36,0.1)", color: "#FBBF24", border: "1px solid rgba(251,191,36,0.2)" }}
+                    >
+                      No Date Found
+                      <button onClick={() => setNoDateFilter(false)}><X size={10} /></button>
+                    </span>
+                  )}
+                  {(dateFrom || dateTo) && (
+                    <span
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+                      style={{ background: "rgba(251,191,36,0.1)", color: "#FBBF24", border: "1px solid rgba(251,191,36,0.2)" }}
+                    >
+                      <CalendarDays size={10} />
+                      {dateFrom && dateTo ? `${dateFrom} – ${dateTo}` : dateFrom ? `From ${dateFrom}` : `To ${dateTo}`}
+                      <button onClick={() => { setDateFrom(""); setDateTo(""); }}><X size={10} /></button>
+                    </span>
+                  )}
                   <button onClick={clearAllFilters} className="text-[10px] text-[#EF4444] hover:underline">Clear all</button>
                 </div>
               )}

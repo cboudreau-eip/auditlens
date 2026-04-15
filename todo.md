@@ -192,3 +192,9 @@
 ## UI Tweaks
 - [x] Move Projects nav item to directly below Dashboard in the sidebar
 - [x] Add visual separator below Projects in sidebar to group Dashboard + Projects together
+
+## Bulk Audit Date Filtering
+- [x] Add contentDate field to BulkPageResult (extracted from content-freshness check in condensResult)
+- [x] Add date range filter (From / To date pickers) to the Bulk Audit filter panel
+- [x] Add "No Date Found" chip filter to show pages missing content date metadata
+- [x] Show active date filter chips in the collapsed filter summary row
