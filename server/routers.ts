@@ -222,7 +222,7 @@ export const appRouter = router({
     bulkAudit: publicProcedure
       .input(
         z.object({
-          urls: z.array(z.string().url()).min(1).max(500),
+          urls: z.array(z.string().url()).min(1).max(600),
           concurrency: z.number().min(1).max(5).default(3),
         })
       )
