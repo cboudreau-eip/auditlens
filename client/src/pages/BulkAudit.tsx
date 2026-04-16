@@ -130,6 +130,8 @@ export default function BulkAudit() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [noDateFilter, setNoDateFilter] = useState(false);
+  // Failed-only filter
+  const [onlyFailed, setOnlyFailed] = useState(false);
 
   const parseSitemapMutation = trpc.seo.parseSitemap.useMutation();
   const parseUrlListMutation = trpc.seo.parseUrlList.useMutation();
@@ -195,10 +197,11 @@ export default function BulkAudit() {
     setDateFrom("");
     setDateTo("");
     setNoDateFilter(false);
+    setOnlyFailed(false);
   };
 
   const hasActiveDateFilter = dateFrom !== "" || dateTo !== "" || noDateFilter;
-  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "" || hasActiveDateFilter;
+  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "" || hasActiveDateFilter || onlyFailed;
 
   // Sorted & filtered pages
   const sortedPages = useMemo(() => {
@@ -231,6 +234,11 @@ export default function BulkAudit() {
       );
     }
 
+    // Failed-only filter
+    if (onlyFailed) {
+      pages = pages.filter((p) => p.failed > 0);
+    }
+
     // Date range filter
     if (noDateFilter) {
       // Show only pages with no content date
@@ -258,7 +266,7 @@ export default function BulkAudit() {
     });
 
     return pages;
-  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters, dateFrom, dateTo, noDateFilter]);
+  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters, dateFrom, dateTo, noDateFilter, onlyFailed]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -1097,6 +1105,34 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                     )}
                   </div>
 
+                  {/* Status filter — Has Failures */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <XCircle size={12} style={{ color: "#475569" }} />
+                      <div className="text-[10px] uppercase tracking-widest" style={{ color: "#475569" }}>Filter by Status</div>
+                    </div>
+                    <button
+                      onClick={() => setOnlyFailed((v) => !v)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                      style={{
+                        background: onlyFailed ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.04)",
+                        color: onlyFailed ? "#EF4444" : "#94A3B8",
+                        border: `1px solid ${onlyFailed ? "rgba(239,68,68,0.4)" : "rgba(255,255,255,0.08)"}`,
+                      }}
+                    >
+                      {onlyFailed && <X size={10} />}
+                      Has Failures
+                      <span
+                        className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                        style={{
+                          background: onlyFailed ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.08)",
+                          color: onlyFailed ? "#EF4444" : "#64748B",
+                        }}
+                      >
+                        {results.pages.filter((p) => p.failed > 0).length}
+                      </span>
+                    </button>
+                  </div>
                   {/* Date range filter */}
                   <div>
                     <div className="flex items-center gap-2 mb-2">
@@ -1233,6 +1269,15 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                       <button onClick={() => toggleIssueFilter(label)}><X size={10} /></button>
                     </span>
                   ))}
+                  {onlyFailed && (
+                    <span
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+                      style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.2)" }}
+                    >
+                      Has Failures
+                      <button onClick={() => setOnlyFailed(false)}><X size={10} /></button>
+                    </span>
+                  )}
                   {noDateFilter && (
                     <span
                       className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"

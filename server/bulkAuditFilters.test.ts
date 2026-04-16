@@ -406,3 +406,56 @@ describe("applyDateFilter — combined with issue filters", () => {
     expect(issueFiltered[0].url).toBe("https://example.com/issue-and-date");
   });
 });
+
+// ── Failed-only filter helper (mirrors BulkAudit.tsx sortedPages logic) ──────
+
+function applyFailedOnlyFilter(pages: BulkPageResult[], onlyFailed: boolean): BulkPageResult[] {
+  if (!onlyFailed) return pages;
+  return pages.filter((p) => p.failed > 0);
+}
+
+// ── Failed-only filter tests ─────────────────────────────────────────────────
+
+describe("applyFailedOnlyFilter", () => {
+  it("returns all pages when onlyFailed is false", () => {
+    expect(applyFailedOnlyFilter(allPages, false)).toHaveLength(allPages.length);
+  });
+
+  it("returns only pages with at least one failed check", () => {
+    const result = applyFailedOnlyFilter(allPages, true);
+    expect(result.every((p) => p.failed > 0)).toBe(true);
+  });
+
+  it("excludes the clean page (failed = 0)", () => {
+    const result = applyFailedOnlyFilter(allPages, true);
+    expect(result.map((p) => p.url)).not.toContain("https://example.com/clean");
+  });
+
+  it("includes pages with failed > 0", () => {
+    const result = applyFailedOnlyFilter(allPages, true);
+    const urls = result.map((p) => p.url);
+    expect(urls).toContain("https://example.com/no-title");
+    expect(urls).toContain("https://example.com/no-schema");
+    expect(urls).toContain("https://example.com/no-h1");
+    expect(urls).toContain("https://example.com/multi");
+  });
+
+  it("returns empty array when no pages have failures", () => {
+    const nofailPages = allPages.map((p) => ({ ...p, failed: 0 }));
+    expect(applyFailedOnlyFilter(nofailPages, true)).toHaveLength(0);
+  });
+
+  it("combines with grade filter correctly", () => {
+    const gradeFiltered = applyGradeFilter(allPages, "B");
+    const result = applyFailedOnlyFilter(gradeFiltered, true);
+    expect(result.every((p) => p.grade === "B" && p.failed > 0)).toBe(true);
+  });
+
+  it("combines with issue filter correctly", () => {
+    const issueFiltered = applyIssueFilters(allPages, ["No Schema"]);
+    const result = applyFailedOnlyFilter(issueFiltered, true);
+    // All results must have failed > 0 AND have a No Schema issue
+    expect(result.every((p) => p.failed > 0)).toBe(true);
+    expect(result.every((p) => p.issues.some((i) => i.name === "Schema / JSON-LD"))).toBe(true);
+  });
+});

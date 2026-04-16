@@ -201,3 +201,6 @@
 
 ## Config Changes
 - [x] Raise Bulk Audit URL limit from 500 to 600
+
+## Bulk Audit Filter Additions
+- [x] Add "Failed" status filter chip to Bulk Audit — show only pages with at least one failed check (failed > 0)
