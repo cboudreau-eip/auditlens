@@ -132,6 +132,8 @@ export default function BulkAudit() {
   const [noDateFilter, setNoDateFilter] = useState(false);
   // Failed-only filter
   const [onlyFailed, setOnlyFailed] = useState(false);
+  // Min failed-count filter (0 = inactive)
+  const [minFailed, setMinFailed] = useState<number>(0);
 
   const parseSitemapMutation = trpc.seo.parseSitemap.useMutation();
   const parseUrlListMutation = trpc.seo.parseUrlList.useMutation();
@@ -198,10 +200,11 @@ export default function BulkAudit() {
     setDateTo("");
     setNoDateFilter(false);
     setOnlyFailed(false);
+    setMinFailed(0);
   };
 
   const hasActiveDateFilter = dateFrom !== "" || dateTo !== "" || noDateFilter;
-  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "" || hasActiveDateFilter || onlyFailed;
+  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "" || hasActiveDateFilter || onlyFailed || minFailed > 0;
 
   // Sorted & filtered pages
   const sortedPages = useMemo(() => {
@@ -238,6 +241,10 @@ export default function BulkAudit() {
     if (onlyFailed) {
       pages = pages.filter((p) => p.failed > 0);
     }
+    // Min failed-count filter
+    if (minFailed > 0) {
+      pages = pages.filter((p) => p.failed >= minFailed);
+    }
 
     // Date range filter
     if (noDateFilter) {
@@ -266,7 +273,7 @@ export default function BulkAudit() {
     });
 
     return pages;
-  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters, dateFrom, dateTo, noDateFilter, onlyFailed]);
+  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters, dateFrom, dateTo, noDateFilter, onlyFailed, minFailed]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -879,17 +886,30 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                 Successful
               </div>
             </div>
-            <div
-              className="rounded-xl p-5 text-center"
-              style={{ background: "#131B2E", border: "1px solid rgba(0,240,255,0.08)" }}
+            <button
+              className="rounded-xl p-5 text-center transition-all"
+              style={{
+                background: minFailed > 0 ? "rgba(239,68,68,0.12)" : "#131B2E",
+                border: minFailed > 0 ? "1px solid rgba(239,68,68,0.4)" : "1px solid rgba(0,240,255,0.08)",
+                cursor: "pointer",
+              }}
+              title="Click to filter pages with 1+ failed checks"
+              onClick={() => {
+                if (minFailed > 0) {
+                  setMinFailed(0);
+                } else {
+                  setMinFailed(1);
+                  setShowIssueFilters(true);
+                }
+              }}
             >
               <div className="text-3xl font-bold" style={{ color: results.failedPages > 0 ? "#EF4444" : "#34D399" }}>
                 {results.failedPages}
               </div>
-              <div className="text-[10px] uppercase tracking-widest text-[#64748B] mt-1">
-                Failed
+              <div className="text-[10px] uppercase tracking-widest mt-1" style={{ color: minFailed > 0 ? "#EF4444" : "#64748B" }}>
+                {minFailed > 0 ? "Filtered ✓" : "Failed"}
               </div>
-            </div>
+            </button>
           </div>
 
           {/* Grade Distribution */}
@@ -1105,33 +1125,62 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                     )}
                   </div>
 
-                  {/* Status filter — Has Failures */}
+                  {/* Status filter — Has Failures + Min Failed count */}
                   <div>
                     <div className="flex items-center gap-2 mb-2">
                       <XCircle size={12} style={{ color: "#475569" }} />
-                      <div className="text-[10px] uppercase tracking-widest" style={{ color: "#475569" }}>Filter by Status</div>
+                      <div className="text-[10px] uppercase tracking-widest" style={{ color: "#475569" }}>Filter by Failed Checks</div>
                     </div>
-                    <button
-                      onClick={() => setOnlyFailed((v) => !v)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
-                      style={{
-                        background: onlyFailed ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.04)",
-                        color: onlyFailed ? "#EF4444" : "#94A3B8",
-                        border: `1px solid ${onlyFailed ? "rgba(239,68,68,0.4)" : "rgba(255,255,255,0.08)"}`,
-                      }}
-                    >
-                      {onlyFailed && <X size={10} />}
-                      Has Failures
-                      <span
-                        className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                    <div className="flex flex-wrap items-center gap-3">
+                      {/* Has Failures chip */}
+                      <button
+                        onClick={() => setOnlyFailed((v) => !v)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
                         style={{
-                          background: onlyFailed ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.08)",
-                          color: onlyFailed ? "#EF4444" : "#64748B",
+                          background: onlyFailed ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.04)",
+                          color: onlyFailed ? "#EF4444" : "#94A3B8",
+                          border: `1px solid ${onlyFailed ? "rgba(239,68,68,0.4)" : "rgba(255,255,255,0.08)"}`,
                         }}
                       >
-                        {results.pages.filter((p) => p.failed > 0).length}
-                      </span>
-                    </button>
+                        {onlyFailed && <X size={10} />}
+                        Has Failures
+                        <span
+                          className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                          style={{
+                            background: onlyFailed ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.08)",
+                            color: onlyFailed ? "#EF4444" : "#64748B",
+                          }}
+                        >
+                          {results.pages.filter((p) => p.failed > 0).length}
+                        </span>
+                      </button>
+                      {/* Min failures number input */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs" style={{ color: "#64748B" }}>Min failures</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={24}
+                          value={minFailed === 0 ? "" : minFailed}
+                          placeholder="0"
+                          onChange={(e) => {
+                            const v = parseInt(e.target.value, 10);
+                            setMinFailed(isNaN(v) || v < 0 ? 0 : Math.min(v, 24));
+                          }}
+                          className="w-16 text-sm rounded-lg px-2 py-1.5 outline-none text-center"
+                          style={{
+                            background: minFailed > 0 ? "rgba(239,68,68,0.1)" : "#0B1120",
+                            color: minFailed > 0 ? "#EF4444" : "#E2E8F0",
+                            border: `1px solid ${minFailed > 0 ? "rgba(239,68,68,0.4)" : "rgba(255,255,255,0.1)"}`,
+                          }}
+                        />
+                        {minFailed > 0 && (
+                          <button onClick={() => setMinFailed(0)} style={{ color: "#64748B" }}>
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                   {/* Date range filter */}
                   <div>
@@ -1276,6 +1325,15 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                     >
                       Has Failures
                       <button onClick={() => setOnlyFailed(false)}><X size={10} /></button>
+                    </span>
+                  )}
+                  {minFailed > 0 && (
+                    <span
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+                      style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.2)" }}
+                    >
+                      ≥{minFailed} failures
+                      <button onClick={() => setMinFailed(0)}><X size={10} /></button>
                     </span>
                   )}
                   {noDateFilter && (

@@ -459,3 +459,74 @@ describe("applyFailedOnlyFilter", () => {
     expect(result.every((p) => p.issues.some((i) => i.name === "Schema / JSON-LD"))).toBe(true);
   });
 });
+
+// ── Min failed-count filter helper ───────────────────────────────────────────
+
+function applyMinFailedFilter(pages: BulkPageResult[], minFailed: number): BulkPageResult[] {
+  if (minFailed <= 0) return pages;
+  return pages.filter((p) => p.failed >= minFailed);
+}
+
+// ── Min failed-count filter tests ────────────────────────────────────────────
+
+describe("applyMinFailedFilter", () => {
+  // Build pages with specific failed counts for testing
+  const p0 = { ...cleanPage, url: "https://example.com/f0", failed: 0 };
+  const p1 = { ...cleanPage, url: "https://example.com/f1", failed: 1 };
+  const p3 = { ...cleanPage, url: "https://example.com/f3", failed: 3 };
+  const p5 = { ...cleanPage, url: "https://example.com/f5", failed: 5 };
+  const p10 = { ...cleanPage, url: "https://example.com/f10", failed: 10 };
+  const countPages = [p0, p1, p3, p5, p10];
+
+  it("returns all pages when minFailed is 0", () => {
+    expect(applyMinFailedFilter(countPages, 0)).toHaveLength(5);
+  });
+
+  it("returns all pages when minFailed is negative", () => {
+    expect(applyMinFailedFilter(countPages, -1)).toHaveLength(5);
+  });
+
+  it("filters pages with failed >= 1", () => {
+    const result = applyMinFailedFilter(countPages, 1);
+    const urls = result.map((p) => p.url);
+    expect(urls).not.toContain("https://example.com/f0");
+    expect(urls).toContain("https://example.com/f1");
+    expect(urls).toContain("https://example.com/f3");
+    expect(urls).toContain("https://example.com/f5");
+    expect(urls).toContain("https://example.com/f10");
+  });
+
+  it("filters pages with failed >= 3", () => {
+    const result = applyMinFailedFilter(countPages, 3);
+    const urls = result.map((p) => p.url);
+    expect(urls).not.toContain("https://example.com/f0");
+    expect(urls).not.toContain("https://example.com/f1");
+    expect(urls).toContain("https://example.com/f3");
+    expect(urls).toContain("https://example.com/f5");
+    expect(urls).toContain("https://example.com/f10");
+  });
+
+  it("filters pages with failed >= 5", () => {
+    const result = applyMinFailedFilter(countPages, 5);
+    expect(result).toHaveLength(2);
+    const urls = result.map((p) => p.url);
+    expect(urls).toContain("https://example.com/f5");
+    expect(urls).toContain("https://example.com/f10");
+  });
+
+  it("returns empty when minFailed exceeds all pages' failed counts", () => {
+    expect(applyMinFailedFilter(countPages, 24)).toHaveLength(0);
+  });
+
+  it("includes page with exactly minFailed failures (boundary)", () => {
+    const result = applyMinFailedFilter(countPages, 10);
+    expect(result).toHaveLength(1);
+    expect(result[0].url).toBe("https://example.com/f10");
+  });
+
+  it("combines with grade filter correctly", () => {
+    const gradeFiltered = applyGradeFilter(allPages, "B");
+    const result = applyMinFailedFilter(gradeFiltered, 2);
+    expect(result.every((p) => p.grade === "B" && p.failed >= 2)).toBe(true);
+  });
+});

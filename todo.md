@@ -204,3 +204,7 @@
 
 ## Bulk Audit Filter Additions
 - [x] Add "Failed" status filter chip to Bulk Audit — show only pages with at least one failed check (failed > 0)
+
+## Bulk Audit Failed Count Filter
+- [x] Add min/max failed-count range filter to Bulk Audit filter panel (filter pages by number of failed checks)
+- [x] Make the Failed stat card clickable to instantly activate the min-failures filter
