@@ -530,3 +530,50 @@ describe("applyMinFailedFilter", () => {
     expect(result.every((p) => p.grade === "B" && p.failed >= 2)).toBe(true);
   });
 });
+
+// ── ERR-only filter helper ────────────────────────────────────────────────────
+
+function applyOnlyErrFilter(pages: BulkPageResult[], onlyErr: boolean): BulkPageResult[] {
+  if (!onlyErr) return pages;
+  return pages.filter((p) => !!p.error);
+}
+
+// ── ERR-only filter tests ─────────────────────────────────────────────────────
+
+describe("applyOnlyErrFilter", () => {
+  const errPage1: BulkPageResult = { ...cleanPage, url: "https://example.com/err1", error: "fetch failed: 404" };
+  const errPage2: BulkPageResult = { ...cleanPage, url: "https://example.com/err2", error: "timeout" };
+  const okPage: BulkPageResult = { ...cleanPage, url: "https://example.com/ok" };
+  const mixed = [errPage1, okPage, errPage2];
+
+  it("returns all pages when onlyErr is false", () => {
+    expect(applyOnlyErrFilter(mixed, false)).toHaveLength(3);
+  });
+
+  it("returns only ERR pages when onlyErr is true", () => {
+    const result = applyOnlyErrFilter(mixed, true);
+    expect(result).toHaveLength(2);
+    expect(result.every((p) => !!p.error)).toBe(true);
+  });
+
+  it("returns empty when no pages have errors and onlyErr is true", () => {
+    expect(applyOnlyErrFilter([okPage], true)).toHaveLength(0);
+  });
+
+  it("returns all pages when all pages have errors and onlyErr is true", () => {
+    expect(applyOnlyErrFilter([errPage1, errPage2], true)).toHaveLength(2);
+  });
+
+  it("does not include pages with empty string error when onlyErr is true", () => {
+    const emptyErrPage: BulkPageResult = { ...cleanPage, url: "https://example.com/empty-err", error: "" };
+    const result = applyOnlyErrFilter([emptyErrPage, errPage1], true);
+    expect(result).toHaveLength(1);
+    expect(result[0].url).toBe("https://example.com/err1");
+  });
+
+  it("combines with URL search filter correctly", () => {
+    const urlFiltered = mixed.filter((p) => p.url.includes("err"));
+    const result = applyOnlyErrFilter(urlFiltered, true);
+    expect(result.every((p) => !!p.error && p.url.includes("err"))).toBe(true);
+  });
+});

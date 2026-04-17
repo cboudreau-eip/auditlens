@@ -208,3 +208,6 @@
 ## Bulk Audit Failed Count Filter
 - [x] Add min/max failed-count range filter to Bulk Audit filter panel (filter pages by number of failed checks)
 - [x] Make the Failed stat card clickable to instantly activate the min-failures filter
+
+## Bulk Audit ERR Filter
+- [x] Add "ERR Pages" filter chip to Bulk Audit filter panel — show only pages where the fetch failed (score is null / ERR status)

@@ -134,6 +134,8 @@ export default function BulkAudit() {
   const [onlyFailed, setOnlyFailed] = useState(false);
   // Min failed-count filter (0 = inactive)
   const [minFailed, setMinFailed] = useState<number>(0);
+  // ERR-only filter — show only pages that failed to fetch
+  const [onlyErr, setOnlyErr] = useState(false);
 
   const parseSitemapMutation = trpc.seo.parseSitemap.useMutation();
   const parseUrlListMutation = trpc.seo.parseUrlList.useMutation();
@@ -201,10 +203,11 @@ export default function BulkAudit() {
     setNoDateFilter(false);
     setOnlyFailed(false);
     setMinFailed(0);
+    setOnlyErr(false);
   };
 
   const hasActiveDateFilter = dateFrom !== "" || dateTo !== "" || noDateFilter;
-  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "" || hasActiveDateFilter || onlyFailed || minFailed > 0;
+  const hasActiveFilters = activeIssueFilters.length > 0 || filterGrade !== "all" || urlSearch.trim() !== "" || hasActiveDateFilter || onlyFailed || minFailed > 0 || onlyErr;
 
   // Sorted & filtered pages
   const sortedPages = useMemo(() => {
@@ -245,6 +248,10 @@ export default function BulkAudit() {
     if (minFailed > 0) {
       pages = pages.filter((p) => p.failed >= minFailed);
     }
+    // ERR-only filter
+    if (onlyErr) {
+      pages = pages.filter((p) => !!p.error);
+    }
 
     // Date range filter
     if (noDateFilter) {
@@ -273,7 +280,7 @@ export default function BulkAudit() {
     });
 
     return pages;
-  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters, dateFrom, dateTo, noDateFilter, onlyFailed, minFailed]);
+  }, [results, sortField, sortDir, filterGrade, urlSearch, activeIssueFilters, dateFrom, dateTo, noDateFilter, onlyFailed, minFailed, onlyErr]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -1125,11 +1132,11 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                     )}
                   </div>
 
-                  {/* Status filter — Has Failures + Min Failed count */}
+                  {/* Status filter — Has Failures + ERR Pages + Min Failed count */}
                   <div>
                     <div className="flex items-center gap-2 mb-2">
                       <XCircle size={12} style={{ color: "#475569" }} />
-                      <div className="text-[10px] uppercase tracking-widest" style={{ color: "#475569" }}>Filter by Failed Checks</div>
+                      <div className="text-[10px] uppercase tracking-widest" style={{ color: "#475569" }}>Filter by Status</div>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       {/* Has Failures chip */}
@@ -1152,6 +1159,28 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                           }}
                         >
                           {results.pages.filter((p) => p.failed > 0).length}
+                        </span>
+                      </button>
+                      {/* ERR Pages chip */}
+                      <button
+                        onClick={() => setOnlyErr((v) => !v)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                        style={{
+                          background: onlyErr ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.04)",
+                          color: onlyErr ? "#EF4444" : "#94A3B8",
+                          border: `1px solid ${onlyErr ? "rgba(239,68,68,0.4)" : "rgba(255,255,255,0.08)"}`,
+                        }}
+                      >
+                        {onlyErr && <X size={10} />}
+                        ERR Pages
+                        <span
+                          className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                          style={{
+                            background: onlyErr ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.08)",
+                            color: onlyErr ? "#EF4444" : "#64748B",
+                          }}
+                        >
+                          {results.pages.filter((p) => !!p.error).length}
                         </span>
                       </button>
                       {/* Min failures number input */}
@@ -1334,6 +1363,15 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                     >
                       ≥{minFailed} failures
                       <button onClick={() => setMinFailed(0)}><X size={10} /></button>
+                    </span>
+                  )}
+                  {onlyErr && (
+                    <span
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+                      style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.2)" }}
+                    >
+                      ERR Pages
+                      <button onClick={() => setOnlyErr(false)}><X size={10} /></button>
                     </span>
                   )}
                   {noDateFilter && (
