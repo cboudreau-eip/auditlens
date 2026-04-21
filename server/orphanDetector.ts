@@ -30,6 +30,8 @@ export interface OrphanAnalysis {
   weakCount: number;
   healthyCount: number;
   pages: PageLinkData[];
+  /** Raw outbound link map — used by the link suggestion engine */
+  outboundMap: Record<string, string[]>;
   startedAt: string;
   completedAt: string;
 }
@@ -265,6 +267,7 @@ export async function detectOrphanPages(
       weakCount: 0,
       healthyCount: 0,
       pages: [],
+      outboundMap: {},
       startedAt,
       completedAt: new Date().toISOString(),
     };
@@ -324,6 +327,10 @@ export async function detectOrphanPages(
     return a.inboundCount - b.inboundCount;
   });
 
+  // Convert outboundMap from Map to plain object for serialization
+  const outboundObj: Record<string, string[]> = {};
+  outboundMap.forEach((links, url) => { outboundObj[url] = links; });
+
   return {
     totalPages: normalizedUrls.length,
     crawledPages: normalizedUrls.length - failedCrawls,
@@ -332,6 +339,7 @@ export async function detectOrphanPages(
     weakCount,
     healthyCount,
     pages,
+    outboundMap: outboundObj,
     startedAt,
     completedAt: new Date().toISOString(),
   };
@@ -357,6 +365,7 @@ export async function detectOrphanPagesFromList(
       weakCount: 0,
       healthyCount: 0,
       pages: [],
+      outboundMap: {},
       startedAt,
       completedAt: new Date().toISOString(),
     };
@@ -413,6 +422,10 @@ export async function detectOrphanPagesFromList(
     return a.inboundCount - b.inboundCount;
   });
 
+  // Convert outboundMap from Map to plain object for serialization
+  const outboundObj: Record<string, string[]> = {};
+  outboundMap.forEach((links, url) => { outboundObj[url] = links; });
+
   return {
     totalPages: normalizedUrls.length,
     crawledPages: normalizedUrls.length - failedCrawls,
@@ -421,6 +434,7 @@ export async function detectOrphanPagesFromList(
     weakCount,
     healthyCount,
     pages,
+    outboundMap: outboundObj,
     startedAt,
     completedAt: new Date().toISOString(),
   };

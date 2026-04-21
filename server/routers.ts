@@ -8,6 +8,7 @@ import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
 import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
 import { parseRedirectInput, validatePairs, analyzeRedirects, generateVercelConfig, generateNetlifyRedirects } from "./redirectAnalyzer";
 import { detectOrphanPages, detectOrphanPagesFromList } from "./orphanDetector";
+import { generateLinkSuggestions } from "./linkSuggester";
 import { generateOrphanPDF, generateOrphanXLSX } from "./orphanExport";
 import { detectDuplicates, detectDuplicatesFromSitemap, detectDuplicatesFromList, getPageTexts } from "./duplicateDetector";
 import {
@@ -338,6 +339,9 @@ export const appRouter = router({
       )
       .mutation(async ({ input }) => {
         const result = await detectOrphanPages(input.sitemapUrl, input.concurrency);
+        // Generate link suggestions for orphan/weak pages
+        const outboundMapObj = new Map(Object.entries(result.outboundMap));
+        const pagesWithSuggestions = generateLinkSuggestions(result.pages, outboundMapObj);
         // Record audit for dashboard
         try {
           const total = result.orphanCount + result.weakCount + result.healthyCount;
@@ -352,7 +356,7 @@ export const appRouter = router({
             passedCount: result.healthyCount,
           });
         } catch (e) { /* don't fail if recording fails */ }
-        return result;
+        return { ...result, pages: pagesWithSuggestions };
       }),
 
     /** Detect orphan pages from a pasted URL list */
@@ -369,6 +373,9 @@ export const appRouter = router({
           throw new Error("No valid URLs found in the input. Each line should be a full URL (e.g., https://example.com/page).");
         }
         const result = await detectOrphanPagesFromList(urls, input.concurrency);
+        // Generate link suggestions for orphan/weak pages
+        const outboundMapObj = new Map(Object.entries(result.outboundMap));
+        const pagesWithSuggestions = generateLinkSuggestions(result.pages, outboundMapObj);
         // Record audit for dashboard
         try {
           const total = result.orphanCount + result.weakCount + result.healthyCount;
@@ -383,7 +390,7 @@ export const appRouter = router({
             passedCount: result.healthyCount,
           });
         } catch (e) { /* don't fail if recording fails */ }
-        return result;
+        return { ...result, pages: pagesWithSuggestions };
       }),
 
     /** List all saved sitemap projects */

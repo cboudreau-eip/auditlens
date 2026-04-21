@@ -34,6 +34,12 @@ import LoadFromProject from "@/components/LoadFromProject";
 /* ------------------------------------------------------------------ */
 type OrphanSeverity = "orphan" | "weak" | "healthy";
 
+interface LinkSuggestion {
+  sourceUrl: string;
+  reason: string;
+  score: number;
+}
+
 interface PageLinkData {
   url: string;
   inboundCount: number;
@@ -42,6 +48,7 @@ interface PageLinkData {
   severity: OrphanSeverity;
   inSitemap: boolean;
   error?: string;
+  suggestions?: LinkSuggestion[];
 }
 
 interface OrphanAnalysis {
@@ -585,33 +592,87 @@ export default function OrphanScan() {
                           >
                             {page.error ? (
                               <p className="text-xs" style={{ color: "#FF6B6B" }}>Crawl error: {page.error}</p>
-                            ) : page.inboundLinks.length === 0 ? (
-                              <p className="text-xs" style={{ color: "#4B5563" }}>
-                                No internal pages link to this URL.
-                              </p>
                             ) : (
-                              <div>
-                                <p className="text-xs font-semibold mb-2" style={{ color: "#8B95A5" }}>
-                                  Linked from ({page.inboundLinks.length}):
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                  {page.inboundLinks.map((link) => (
-                                    <a
-                                      key={link}
-                                      href={link}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-[11px] font-mono px-2 py-1 rounded-lg hover:brightness-110 transition-colors"
-                                      style={{
-                                        background: "rgba(0,240,255,0.06)",
-                                        color: "#00F0FF",
-                                        border: "1px solid rgba(0,240,255,0.12)",
-                                      }}
-                                    >
-                                      {link}
-                                    </a>
-                                  ))}
-                                </div>
+                              <div className="space-y-4">
+                                {/* Inbound links */}
+                                {page.inboundLinks.length === 0 ? (
+                                  <p className="text-xs" style={{ color: "#4B5563" }}>
+                                    No internal pages link to this URL.
+                                  </p>
+                                ) : (
+                                  <div>
+                                    <p className="text-xs font-semibold mb-2" style={{ color: "#8B95A5" }}>
+                                      Linked from ({page.inboundLinks.length}):
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                      {page.inboundLinks.map((link) => (
+                                        <a
+                                          key={link}
+                                          href={link}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-[11px] font-mono px-2 py-1 rounded-lg hover:brightness-110 transition-colors"
+                                          style={{
+                                            background: "rgba(0,240,255,0.06)",
+                                            color: "#00F0FF",
+                                            border: "1px solid rgba(0,240,255,0.12)",
+                                          }}
+                                        >
+                                          {link}
+                                        </a>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Link suggestions for orphan/weak pages */}
+                                {page.suggestions && page.suggestions.length > 0 && (
+                                  <div>
+                                    <p className="text-xs font-semibold mb-2 flex items-center gap-1.5" style={{ color: "#00E5A0" }}>
+                                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M9 18l6-6-6-6" />
+                                      </svg>
+                                      Suggested pages to add a link from:
+                                    </p>
+                                    <div className="space-y-2">
+                                      {page.suggestions.map((s) => (
+                                        <div
+                                          key={s.sourceUrl}
+                                          className="flex items-start gap-3 px-3 py-2 rounded-lg"
+                                          style={{
+                                            background: "rgba(0,229,160,0.05)",
+                                            border: "1px solid rgba(0,229,160,0.12)",
+                                          }}
+                                        >
+                                          <div className="flex-1 min-w-0">
+                                            <a
+                                              href={s.sourceUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="text-[11px] font-mono hover:underline truncate block"
+                                              style={{ color: "#00E5A0" }}
+                                              title={s.sourceUrl}
+                                            >
+                                              {s.sourceUrl}
+                                            </a>
+                                            <p className="text-[10px] mt-0.5" style={{ color: "#6B7280" }}>
+                                              {s.reason}
+                                            </p>
+                                          </div>
+                                          <span
+                                            className="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0"
+                                            style={{
+                                              background: s.score >= 50 ? "rgba(0,229,160,0.15)" : "rgba(255,184,77,0.15)",
+                                              color: s.score >= 50 ? "#00E5A0" : "#FFB84D",
+                                            }}
+                                          >
+                                            {s.score}%
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>

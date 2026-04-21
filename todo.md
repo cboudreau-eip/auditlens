@@ -211,3 +211,9 @@
 
 ## Bulk Audit ERR Filter
 - [x] Add "ERR Pages" filter chip to Bulk Audit filter panel — show only pages where the fetch failed (score is null / ERR status)
+
+## Orphan Pages Link Suggestion Engine
+- [x] Build server-side link suggestion engine (URL path similarity, keyword overlap, hub bonus scoring)
+- [x] Return top 2-3 suggested linking pages for each orphan/weak page in the orphan scan results
+- [x] Display link suggestions in the Orphan Pages UI (OrphanScan + OrphanProject expanded rows)
+- [x] Write tests for the link suggestion scoring algorithm (31 tests)
