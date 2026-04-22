@@ -226,3 +226,6 @@
 - [x] Add sidebar nav item and route for Thin Content scanner
 - [x] Add export support (HTML/PDF/XLSX) for thin content results
 - [x] Write tests for the thin content scanner (30 tests)
+
+## Bug Fixes
+- [x] Fix Thin Content threshold inputs: leftmost digit cannot be edited/changed (switched to string-mirrored text input with onBlur validation)

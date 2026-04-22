@@ -91,6 +91,9 @@ export default function ThinContent() {
   const [urlListText, setUrlListText] = useState("");
   const [thinThreshold, setThinThreshold] = useState(300);
   const [adequateThreshold, setAdequateThreshold] = useState(600);
+  /* String mirrors for free-form editing (avoids parseInt resetting on partial input) */
+  const [thinThresholdStr, setThinThresholdStr] = useState("300");
+  const [adequateThresholdStr, setAdequateThresholdStr] = useState("600");
   const [showSettings, setShowSettings] = useState(false);
 
   /* Results state */
@@ -502,9 +505,21 @@ ${pages.map(p => `<tr>
                         Thin threshold (words)
                       </label>
                       <input
-                        type="number"
-                        value={thinThreshold}
-                        onChange={(e) => setThinThreshold(Math.max(1, parseInt(e.target.value) || 300))}
+                        type="text"
+                        inputMode="numeric"
+                        value={thinThresholdStr}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/[^0-9]/g, "");
+                          setThinThresholdStr(v);
+                          const n = parseInt(v);
+                          if (!isNaN(n) && n >= 1) setThinThreshold(n);
+                        }}
+                        onBlur={() => {
+                          const n = parseInt(thinThresholdStr);
+                          const safe = isNaN(n) || n < 1 ? 300 : Math.min(n, 10000);
+                          setThinThreshold(safe);
+                          setThinThresholdStr(String(safe));
+                        }}
                         className="w-32 px-3 py-2 rounded-lg text-sm"
                         style={{ background: "#0B1120", border: "1px solid #1E293B", color: "#E2E8F0" }}
                       />
@@ -517,9 +532,21 @@ ${pages.map(p => `<tr>
                         Adequate threshold (words)
                       </label>
                       <input
-                        type="number"
-                        value={adequateThreshold}
-                        onChange={(e) => setAdequateThreshold(Math.max(1, parseInt(e.target.value) || 600))}
+                        type="text"
+                        inputMode="numeric"
+                        value={adequateThresholdStr}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/[^0-9]/g, "");
+                          setAdequateThresholdStr(v);
+                          const n = parseInt(v);
+                          if (!isNaN(n) && n >= 1) setAdequateThreshold(n);
+                        }}
+                        onBlur={() => {
+                          const n = parseInt(adequateThresholdStr);
+                          const safe = isNaN(n) || n < 1 ? 600 : Math.min(n, 10000);
+                          setAdequateThreshold(safe);
+                          setAdequateThresholdStr(String(safe));
+                        }}
                         className="w-32 px-3 py-2 rounded-lg text-sm"
                         style={{ background: "#0B1120", border: "1px solid #1E293B", color: "#E2E8F0" }}
                       />
