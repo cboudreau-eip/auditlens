@@ -11,6 +11,7 @@ import { detectOrphanPages, detectOrphanPagesFromList } from "./orphanDetector";
 import { generateLinkSuggestions } from "./linkSuggester";
 import { generateOrphanPDF, generateOrphanXLSX } from "./orphanExport";
 import { detectDuplicates, detectDuplicatesFromSitemap, detectDuplicatesFromList, getPageTexts } from "./duplicateDetector";
+import { scanThinContent } from "./thinContentScanner";
 import {
   listSitemapProjects,
   getSitemapProject,
@@ -527,6 +528,44 @@ export const appRouter = router({
       .input(z.object({ urlA: z.string().url(), urlB: z.string().url() }))
       .mutation(async ({ input }) => {
         return await getPageTexts(input.urlA, input.urlB);
+      }),
+  }),
+
+  /** ── Thin Content Scanner ─────────────────────────────── */
+  thinContent: router({
+    /** Scan a list of URLs for thin content */
+    scan: publicProcedure
+      .input(z.object({
+        urls: z.array(z.string().url()).min(1).max(600),
+        thinThreshold: z.number().int().min(1).max(10000).default(300),
+        adequateThreshold: z.number().int().min(1).max(10000).default(600),
+      }))
+      .mutation(async ({ input }) => {
+        const result = await scanThinContent(input.urls, {
+          thinThreshold: input.thinThreshold,
+          adequateThreshold: input.adequateThreshold,
+          concurrency: 5,
+        });
+        return result;
+      }),
+
+    /** Scan from a sitemap URL */
+    scanSitemap: publicProcedure
+      .input(z.object({
+        sitemapUrl: z.string().url(),
+        thinThreshold: z.number().int().min(1).max(10000).default(300),
+        adequateThreshold: z.number().int().min(1).max(10000).default(600),
+        maxPages: z.number().int().min(1).max(600).default(600),
+      }))
+      .mutation(async ({ input }) => {
+        const allUrls = await parseSitemap(input.sitemapUrl);
+        const urls = allUrls.slice(0, input.maxPages);
+        const result = await scanThinContent(urls, {
+          thinThreshold: input.thinThreshold,
+          adequateThreshold: input.adequateThreshold,
+          concurrency: 5,
+        });
+        return result;
       }),
   }),
 });

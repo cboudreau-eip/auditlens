@@ -16,6 +16,7 @@ import {
   Users,
   BarChart3,
   FileText,
+  AlignLeft,
   HelpCircle,
   LogOut,
   Link2,
@@ -50,6 +51,8 @@ const navItems = [
     active: ["#FB7185", "#FF4D6A"], dimmed: ["#9F1239", "#881337"] },
   { icon: Copy, label: "Duplicates", path: "/duplicates",
     active: ["#C084FC", "#F472B6"], dimmed: ["#6B21A8", "#9D174D"] },
+  { icon: AlignLeft, label: "Thin Content", path: "/thin-content",
+    active: ["#FACC15", "#A3E635"], dimmed: ["#854D0E", "#3F6212"] },
   { icon: Users, label: "Competitors", path: "/competitors",
     active: ["#60A5FA", "#3B82F6"], dimmed: ["#1E40AF", "#1D4ED8"] },
   { icon: BarChart3, label: "Reports", path: "/reports",
@@ -161,6 +164,7 @@ export default function Sidebar() {
               "/redirects",
               "/orphan-pages",
               "/duplicates",
+              "/thin-content",
               "/projects",
             ].includes(item.path);
 

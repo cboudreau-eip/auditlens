@@ -217,3 +217,12 @@
 - [x] Return top 2-3 suggested linking pages for each orphan/weak page in the orphan scan results
 - [x] Display link suggestions in the Orphan Pages UI (OrphanScan + OrphanProject expanded rows)
 - [x] Write tests for the link suggestion scoring algorithm (31 tests)
+
+## Thin Content Scanner (New Tool)
+- [x] Build server-side thin content scanner (fetch pages, extract word count, reading time, content-to-HTML ratio)
+- [x] Create tRPC procedure for thin content scanning (accept URL list or sitemap, return per-page content metrics)
+- [x] Build Thin Content UI page with input form (paste URLs or load from project), custom word count threshold, and results table
+- [x] Results table columns: URL, Word Count, Reading Time, Content Ratio, Headings, Images, Links, Status (Thin/Adequate/Good), with sortable headers
+- [x] Add sidebar nav item and route for Thin Content scanner
+- [x] Add export support (HTML/PDF/XLSX) for thin content results
+- [x] Write tests for the thin content scanner (30 tests)
