@@ -36,16 +36,16 @@
 
 ## Backlog (Deferred)
 - [x] Duplicate content detection (near-duplicate comparison across pages — requires bulk audit mode)
-- [ ] Harden keyword presence scoring logic with deterministic pass/warn/fail criteria
+- [x] Harden keyword presence scoring logic with deterministic pass/warn/fail criteria (penalty-based matrix: body, first paragraph, H1, meta desc, URL, density, occurrence count)
 - [x] True orphan page detection via sitemap/crawl-based inbound-link graph (requires bulk audit mode)
-- [ ] Implement true LCP measurement via Google PageSpeed Insights API (lab or field data), keeping current HTML speed estimate as a separate advisory check
+- [x] Implement true LCP measurement via Google PageSpeed Insights API (lab + field data, performance score, opportunities, diagnostics, dedicated PageSpeed page with sidebar nav)
 
 ## Bulk Audit Mode
 - [x] Backend: Sitemap XML parser to extract URLs from a sitemap URL
 - [x] Backend: Batch processing endpoint that audits multiple URLs with concurrency control
 - [x] Frontend: Bulk Audit page with sitemap URL input or paste URL list textarea
 - [x] Frontend: Progress indicator with loading animation during bulk audit (note: uses loading spinner, not real-time counter — tRPC mutation returns all results at once)
-- [ ] Upgrade to real-time progress via SSE or polling to show completed/total count live
+- [x] Upgrade to real-time progress via polling to show completed/total count live (job store + polling endpoint + circular progress + progress bar + latest page info)
 - [x] Frontend: Summary dashboard with per-page scores, sortable/filterable table
 - [x] Frontend: Export results to formatted report (visually appealing, not plain CSV)
 - [x] Wire up Bulk Audit in sidebar navigation
@@ -142,7 +142,7 @@
 ## Projects Hub (Centralized Sitemap Management)
 - [x] DB: Create projects table (id, name, description, createdAt, updatedAt)
 - [x] DB: Create projectSitemaps table (id, projectId, name, type: sitemap_url|url_list, content, createdAt)
-- [ ] DB: Migration script to move existing sitemapProjects into new projects/projectSitemaps tables (deferred — old system still works alongside new one)
+- [x] DB: Migration script to move existing sitemapProjects into new projects/projectSitemaps tables (idempotent, dry-run support, tRPC endpoint, 7 tests)
 - [x] Backend: tRPC CRUD for projects (list, create, update, delete)
 - [x] Backend: tRPC CRUD for projectSitemaps (list by project, create, update, delete)
 - [x] Frontend: /projects landing page — project cards grid with name, sitemap count, created date, + New Project CTA

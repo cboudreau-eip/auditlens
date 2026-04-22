@@ -174,6 +174,7 @@ export async function analyzePage(url: string): Promise<AuditResult> {
   const h1Text = h1Tags.first().text().trim();
   const bodyText = getBodyText($);
   const primaryKeyword = extractPrimaryKeyword(title, h1Text);
+  const parsedPageUrl = new URL(url);
 
   // =============================================
   // V1 CHECKS
@@ -746,14 +747,24 @@ export async function analyzePage(url: string): Promise<AuditResult> {
     });
   }
 
-  // --- 14. Keyword Presence in Content ---
+  // --- 14. Keyword Presence in Content (Hardened scoring) ---
   if (primaryKeyword && bodyText) {
     const bodyLower = bodyText.toLowerCase();
     const keywordLower = primaryKeyword.toLowerCase();
+    const metaDescLower = metaDesc.toLowerCase();
+    const urlPathLower = parsedPageUrl.pathname.toLowerCase();
+    const h1Lower = h1Text.toLowerCase();
 
     const inBody = bodyLower.includes(keywordLower);
     const firstParagraph = bodyText.substring(0, 500).toLowerCase();
     const inFirstParagraph = firstParagraph.includes(keywordLower);
+    const inMetaDesc = metaDescLower.includes(keywordLower);
+    const inH1 = h1Lower.includes(keywordLower);
+    // Check keyword tokens in URL path (e.g. "best-cyberdeck" → ["best","cyberdeck"])
+    const kwTokens = keywordLower.split(/\s+/).filter((t) => t.length > 2);
+    const urlSlug = urlPathLower.replace(/[^a-z0-9]/g, " ");
+    const kwTokensInUrl = kwTokens.filter((t) => urlSlug.includes(t));
+    const inUrl = kwTokens.length > 0 && kwTokensInUrl.length >= Math.ceil(kwTokens.length / 2);
 
     // Count occurrences
     let occurrences = 0;
@@ -766,33 +777,93 @@ export async function analyzePage(url: string): Promise<AuditResult> {
     }
 
     // Calculate keyword density
-    const density = wordCount > 0 ? ((occurrences * keywordLower.split(/\s+/).length) / wordCount) * 100 : 0;
+    const kwWordCount = keywordLower.split(/\s+/).length;
+    const density = wordCount > 0 ? ((occurrences * kwWordCount) / wordCount) * 100 : 0;
 
-    let kwpStatus: CheckStatus = "pass";
+    // ── Deterministic scoring matrix ──
+    // Start at 100 and apply penalties
     let kwpScore = 100;
-    let kwpMsg = "";
-    const detailParts: string[] = [];
+    const penalties: string[] = [];
 
-    detailParts.push(`Primary keyword: "${primaryKeyword}"`);
-    detailParts.push(`Occurrences in body: ${occurrences}`);
-    detailParts.push(`Keyword density: ${density.toFixed(2)}%`);
-    detailParts.push(`In first 500 chars: ${inFirstParagraph ? "Yes" : "No"}`);
-
+    // FAIL: keyword not in body at all
     if (!inBody) {
-      kwpStatus = "fail";
       kwpScore = 0;
-      kwpMsg = `Primary keyword "${primaryKeyword}" was not found anywhere in the body content.`;
-    } else if (!inFirstParagraph) {
-      kwpStatus = "warning";
-      kwpScore = 60;
-      kwpMsg = `Primary keyword "${primaryKeyword}" found ${occurrences} time(s) but not in the first paragraph.`;
-    } else if (density > 3) {
-      kwpStatus = "warning";
-      kwpScore = 60;
-      kwpMsg = `Keyword density is high (${density.toFixed(1)}%). This may appear as keyword stuffing.`;
+      penalties.push("Keyword not found in body content (score: 0)");
     } else {
-      kwpMsg = `Primary keyword "${primaryKeyword}" found ${occurrences} time(s) including in the first paragraph. Density: ${density.toFixed(1)}%.`;
+      // Penalty: not in first paragraph (-25)
+      if (!inFirstParagraph) {
+        kwpScore -= 25;
+        penalties.push("Not in first paragraph (-25)");
+      }
+      // Penalty: not in H1 (-10)
+      if (!inH1) {
+        kwpScore -= 10;
+        penalties.push("Not in H1 tag (-10)");
+      }
+      // Penalty: not in meta description (-10)
+      if (!inMetaDesc) {
+        kwpScore -= 10;
+        penalties.push("Not in meta description (-10)");
+      }
+      // Penalty: not in URL (-5)
+      if (!inUrl) {
+        kwpScore -= 5;
+        penalties.push("Not in URL path (-5)");
+      }
+      // Penalty: low occurrence count (only 1 time in 600+ word content) (-10)
+      if (occurrences === 1 && wordCount >= 600) {
+        kwpScore -= 10;
+        penalties.push("Only 1 occurrence in 600+ word content (-10)");
+      }
+      // Penalty: keyword stuffing (density > 3%) (-20)
+      if (density > 3) {
+        kwpScore -= 20;
+        penalties.push(`High density ${density.toFixed(1)}% > 3% (-20)`);
+      }
+      // Penalty: extreme stuffing (density > 5%) — additional (-20)
+      if (density > 5) {
+        kwpScore -= 20;
+        penalties.push(`Extreme density ${density.toFixed(1)}% > 5% (-20)`);
+      }
     }
+
+    // Clamp to 0-100
+    kwpScore = Math.max(0, Math.min(100, kwpScore));
+
+    // Determine status from score
+    let kwpStatus: CheckStatus;
+    if (kwpScore >= 70) kwpStatus = "pass";
+    else if (kwpScore >= 40) kwpStatus = "warning";
+    else kwpStatus = "fail";
+
+    // Build message
+    let kwpMsg: string;
+    if (!inBody) {
+      kwpMsg = `Primary keyword "${primaryKeyword}" was not found anywhere in the body content.`;
+    } else if (kwpScore >= 90) {
+      kwpMsg = `Excellent keyword placement: "${primaryKeyword}" found ${occurrences} time(s), density ${density.toFixed(1)}%.`;
+    } else if (kwpScore >= 70) {
+      kwpMsg = `Good keyword usage: "${primaryKeyword}" found ${occurrences} time(s), density ${density.toFixed(1)}%. Minor improvements possible.`;
+    } else if (kwpScore >= 40) {
+      kwpMsg = `Keyword placement needs improvement: "${primaryKeyword}" found ${occurrences} time(s), density ${density.toFixed(1)}%.`;
+    } else {
+      kwpMsg = `Poor keyword placement: "${primaryKeyword}" found ${occurrences} time(s), density ${density.toFixed(1)}%. Significant improvements needed.`;
+    }
+
+    const detailParts: string[] = [
+      `Primary keyword: "${primaryKeyword}"`,
+      `Occurrences in body: ${occurrences}`,
+      `Keyword density: ${density.toFixed(2)}%`,
+      `In first 500 chars: ${inFirstParagraph ? "Yes" : "No"}`,
+      `In H1: ${inH1 ? "Yes" : "No"}`,
+      `In meta description: ${inMetaDesc ? "Yes" : "No"}`,
+      `In URL path: ${inUrl ? "Yes" : "No"}`,
+      ``,
+      `Score breakdown:`,
+      `  Base: 100`,
+      ...penalties.map((p) => `  ${p}`),
+      `  Final: ${kwpScore}`,
+    ];
 
     checks.push({
       id: "keyword-presence",
@@ -904,7 +975,6 @@ export async function analyzePage(url: string): Promise<AuditResult> {
   // =============================================
 
   // --- 17. Internal Links Analysis ---
-  const parsedPageUrl = new URL(url);
   const allLinks = $("a[href]");
   const internalLinks: string[] = [];
   const externalLinks: string[] = [];

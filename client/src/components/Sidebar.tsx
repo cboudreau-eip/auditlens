@@ -23,6 +23,7 @@ import {
   Unlink,
   Copy,
   FolderOpen,
+  Gauge,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
@@ -53,6 +54,8 @@ const navItems = [
     active: ["#C084FC", "#F472B6"], dimmed: ["#6B21A8", "#9D174D"] },
   { icon: AlignLeft, label: "Thin Content", path: "/thin-content",
     active: ["#FACC15", "#A3E635"], dimmed: ["#854D0E", "#3F6212"] },
+  { icon: Gauge, label: "PageSpeed", path: "/page-speed",
+    active: ["#06B6D4", "#22D3EE"], dimmed: ["#155E75", "#0E7490"] },
   { icon: Users, label: "Competitors", path: "/competitors",
     active: ["#60A5FA", "#3B82F6"], dimmed: ["#1E40AF", "#1D4ED8"] },
   { icon: BarChart3, label: "Reports", path: "/reports",
@@ -165,6 +168,7 @@ export default function Sidebar() {
               "/orphan-pages",
               "/duplicates",
               "/thin-content",
+              "/page-speed",
               "/projects",
             ].includes(item.path);
 

@@ -16,6 +16,7 @@ import DuplicateContent from "./pages/DuplicateContent";
 import Projects from "./pages/Projects";
 import ProjectDetail from "./pages/ProjectDetail";
 import ThinContent from "./pages/ThinContent";
+import PageSpeed from "./pages/PageSpeed";
 
 function Router() {
   return (
@@ -30,6 +31,7 @@ function Router() {
       <Route path={"/orphan-pages/project/:id"} component={OrphanProject} />
       <Route path={"/duplicates"} component={DuplicateContent} />
       <Route path={"/thin-content"} component={ThinContent} />
+      <Route path={"/page-speed"} component={PageSpeed} />
       <Route path={"/projects"} component={Projects} />
       <Route path={"/projects/:id"} component={ProjectDetail} />
       <Route path={"/404"} component={NotFound} />

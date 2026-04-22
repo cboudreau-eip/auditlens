@@ -3,7 +3,7 @@
  * Input: Sitemap URL or pasted URL list
  * Output: Summary dashboard with per-page scores, sortable table, and export
  */
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import { trpc } from "@/lib/trpc";
@@ -137,9 +137,17 @@ export default function BulkAudit() {
   // ERR-only filter — show only pages that failed to fetch
   const [onlyErr, setOnlyErr] = useState(false);
 
+  // Job-based progress tracking
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [completedCount, setCompletedCount] = useState(0);
+  const [latestPageUrl, setLatestPageUrl] = useState<string | null>(null);
+  const [latestPageScore, setLatestPageScore] = useState<number | null>(null);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const parseSitemapMutation = trpc.seo.parseSitemap.useMutation();
   const parseUrlListMutation = trpc.seo.parseUrlList.useMutation();
-  const bulkAuditMutation = trpc.seo.bulkAudit.useMutation();
+  const startJobMutation = trpc.seo.startBulkAuditJob.useMutation();
+  const utils = trpc.useUtils();
 
   const handleParse = async () => {
     try {
@@ -158,20 +166,61 @@ export default function BulkAudit() {
     }
   };
 
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+    };
+  }, []);
+
   const handleRunAudit = async () => {
     setPhase("running");
     setIsRunning(true);
+    setCompletedCount(0);
+    setLatestPageUrl(null);
+    setLatestPageScore(null);
+
     try {
-      const result = await bulkAuditMutation.mutateAsync({
+      // Start the job (returns immediately with jobId)
+      const { jobId: newJobId } = await startJobMutation.mutateAsync({
         urls: parsedUrls,
         concurrency: 3,
       });
-      setResults(result);
-      setPhase("results");
+      setJobId(newJobId);
+
+      // Poll for progress every 1.5 seconds
+      const poll = setInterval(async () => {
+        try {
+          const progress = await utils.seo.bulkAuditProgress.fetch({ jobId: newJobId });
+          if (!progress.found) return;
+
+          setCompletedCount(progress.completedPages);
+          if (progress.latestPageUrl) setLatestPageUrl(progress.latestPageUrl);
+          if (progress.latestPageScore !== undefined && progress.latestPageScore !== null) {
+            setLatestPageScore(progress.latestPageScore);
+          }
+
+          if (progress.status === "completed" && progress.result) {
+            clearInterval(poll);
+            pollIntervalRef.current = null;
+            setResults(progress.result);
+            setPhase("results");
+            setIsRunning(false);
+          } else if (progress.status === "failed") {
+            clearInterval(poll);
+            pollIntervalRef.current = null;
+            alert("Audit failed: " + (progress.error || "Unknown error"));
+            setPhase("preview");
+            setIsRunning(false);
+          }
+        } catch {
+          // Polling error — keep trying
+        }
+      }, 1500);
+      pollIntervalRef.current = poll;
     } catch (err: any) {
-      alert("Audit failed: " + (err.message || "Unknown error"));
+      alert("Failed to start audit: " + (err.message || "Unknown error"));
       setPhase("preview");
-    } finally {
       setIsRunning(false);
     }
   };
@@ -816,43 +865,104 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
         </div>
       )}
 
-      {/* Running Phase */}
+      {/* Running Phase — Real-time Progress */}
       {phase === "running" && (
         <div
           className="rounded-xl p-12 flex flex-col items-center justify-center"
           style={{ background: "#131B2E", border: "1px solid rgba(0,240,255,0.08)" }}
         >
+          {/* Circular progress indicator */}
           <div className="relative mb-6">
-            <svg width="120" height="120" viewBox="0 0 120 120">
+            <svg width="140" height="140" viewBox="0 0 140 140">
               <circle
-                cx="60"
-                cy="60"
-                r="52"
+                cx="70"
+                cy="70"
+                r="60"
                 fill="none"
                 stroke="rgba(0,240,255,0.1)"
-                strokeWidth="6"
+                strokeWidth="8"
               />
               <circle
-                cx="60"
-                cy="60"
-                r="52"
+                cx="70"
+                cy="70"
+                r="60"
                 fill="none"
                 stroke="#00F0FF"
-                strokeWidth="6"
+                strokeWidth="8"
                 strokeLinecap="round"
-                strokeDasharray="326.7"
-                strokeDashoffset="163"
-                className="animate-spin"
-                style={{ transformOrigin: "center", animationDuration: "2s" }}
+                strokeDasharray={2 * Math.PI * 60}
+                strokeDashoffset={
+                  parsedUrls.length > 0
+                    ? 2 * Math.PI * 60 * (1 - completedCount / parsedUrls.length)
+                    : 2 * Math.PI * 60
+                }
+                style={{
+                  transform: "rotate(-90deg)",
+                  transformOrigin: "center",
+                  transition: "stroke-dashoffset 0.5s ease",
+                }}
               />
             </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Loader2 size={32} className="animate-spin" style={{ color: "#00F0FF" }} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-2xl font-bold" style={{ color: "#00F0FF" }}>
+                {completedCount}
+              </span>
+              <span className="text-xs text-[#64748B]">of {parsedUrls.length}</span>
             </div>
           </div>
-          <h2 className="text-xl font-semibold text-white mb-2">Auditing {parsedUrls.length} Pages</h2>
-          <p className="text-[#64748B] text-sm">
-            This may take a few minutes depending on the number of pages. Each page is fetched and analyzed for 24 SEO checks.
+
+          <h2 className="text-xl font-semibold text-white mb-2">
+            Auditing {parsedUrls.length} Pages
+          </h2>
+
+          {/* Progress bar */}
+          <div className="w-full max-w-md mb-4">
+            <div className="w-full h-2 rounded-full" style={{ background: "rgba(0,240,255,0.1)" }}>
+              <div
+                className="h-full rounded-full transition-all duration-500 ease-out"
+                style={{
+                  width: parsedUrls.length > 0 ? `${(completedCount / parsedUrls.length) * 100}%` : "0%",
+                  background: "linear-gradient(90deg, #00F0FF, #34D399)",
+                }}
+              />
+            </div>
+            <div className="flex justify-between mt-1">
+              <span className="text-xs text-[#64748B]">
+                {parsedUrls.length > 0 ? Math.round((completedCount / parsedUrls.length) * 100) : 0}% complete
+              </span>
+              <span className="text-xs text-[#64748B]">
+                {completedCount} / {parsedUrls.length} pages
+              </span>
+            </div>
+          </div>
+
+          {/* Latest page info */}
+          {latestPageUrl && (
+            <div
+              className="w-full max-w-md rounded-lg p-3 mt-2"
+              style={{ background: "rgba(0,240,255,0.04)", border: "1px solid rgba(0,240,255,0.08)" }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-[#64748B] truncate max-w-[280px]" title={latestPageUrl}>
+                  {latestPageUrl.replace(/^https?:\/\//, "").substring(0, 50)}{latestPageUrl.length > 50 ? "..." : ""}
+                </span>
+                {latestPageScore !== null && (
+                  <span
+                    className="text-xs font-semibold px-2 py-0.5 rounded"
+                    style={{
+                      color: getScoreRingColor(latestPageScore),
+                      background: `${getScoreRingColor(latestPageScore)}15`,
+                    }}
+                  >
+                    {latestPageScore}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          <p className="text-[#64748B] text-sm mt-4">
+            Each page is fetched and analyzed for 24+ SEO checks.
           </p>
         </div>
       )}

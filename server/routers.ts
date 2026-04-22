@@ -5,6 +5,7 @@ import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { analyzePage } from "./seoAnalyzer";
 import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
+import { startBulkAuditJob, getBulkAuditJob } from "./bulkAuditJobs";
 import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
 import { parseRedirectInput, validatePairs, analyzeRedirects, generateVercelConfig, generateNetlifyRedirects } from "./redirectAnalyzer";
 import { detectOrphanPages, detectOrphanPagesFromList } from "./orphanDetector";
@@ -12,6 +13,8 @@ import { generateLinkSuggestions } from "./linkSuggester";
 import { generateOrphanPDF, generateOrphanXLSX } from "./orphanExport";
 import { detectDuplicates, detectDuplicatesFromSitemap, detectDuplicatesFromList, getPageTexts } from "./duplicateDetector";
 import { scanThinContent } from "./thinContentScanner";
+import { fetchPageSpeedInsights } from "./pageSpeedInsights";
+import { migrateSitemapProjects } from "./migrateSitemapProjects";
 import {
   listSitemapProjects,
   getSitemapProject,
@@ -132,6 +135,13 @@ const projectRouter = router({
       await deleteProjectSitemap(input.id);
       return { success: true };
     }),
+
+  /** Migrate legacy sitemapProjects into the new projects system */
+  migrateLegacy: publicProcedure
+    .input(z.object({ dryRun: z.boolean().default(false) }))
+    .mutation(async ({ input }) => {
+      return await migrateSitemapProjects(input.dryRun);
+    }),
 });
 
 export const appRouter = router({
@@ -220,7 +230,7 @@ export const appRouter = router({
         return { urls, count: urls.length };
       }),
 
-    /** Run a bulk audit on a list of URLs */
+    /** Run a bulk audit on a list of URLs (legacy — synchronous, no progress) */
     bulkAudit: publicProcedure
       .input(
         z.object({
@@ -249,6 +259,39 @@ export const appRouter = router({
           });
         } catch (e) { /* don't fail the audit if recording fails */ }
         return result;
+      }),
+
+    /** Start a bulk audit job (returns job ID immediately, runs in background) */
+    startBulkAuditJob: publicProcedure
+      .input(
+        z.object({
+          urls: z.array(z.string().url()).min(1).max(600),
+          concurrency: z.number().min(1).max(5).default(3),
+        })
+      )
+      .mutation(({ input }) => {
+        const jobId = startBulkAuditJob(input.urls, input.concurrency);
+        return { jobId, totalPages: input.urls.length };
+      }),
+
+    /** Poll the progress of a running bulk audit job */
+    bulkAuditProgress: publicProcedure
+      .input(z.object({ jobId: z.string().min(1) }))
+      .query(({ input }) => {
+        const job = getBulkAuditJob(input.jobId);
+        if (!job) {
+          return { found: false as const };
+        }
+        return {
+          found: true as const,
+          status: job.status,
+          totalPages: job.totalPages,
+          completedPages: job.completedPages,
+          latestPageUrl: job.latestPage?.url,
+          latestPageScore: job.latestPage?.overallScore,
+          result: job.status === "completed" ? job.result : undefined,
+          error: job.error,
+        };
       }),
 
     /** Analyze robots.txt for a domain */
@@ -566,6 +609,19 @@ export const appRouter = router({
           concurrency: 5,
         });
         return result;
+      }),
+  }),
+
+  /** ── PageSpeed Insights ─────────────────────────────── */
+  pageSpeed: router({
+    /** Fetch Core Web Vitals for a URL */
+    analyze: publicProcedure
+      .input(z.object({
+        url: z.string().url(),
+        strategy: z.enum(["mobile", "desktop"]).default("mobile"),
+      }))
+      .mutation(async ({ input }) => {
+        return await fetchPageSpeedInsights(input.url, input.strategy);
       }),
   }),
 });
