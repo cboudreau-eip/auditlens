@@ -154,15 +154,40 @@ function analyzeReadability(text: string): {
 
 export async function analyzePage(url: string): Promise<AuditResult> {
   // Fetch the page
-  const response = await axios.get(url, {
-    timeout: 15000,
-    headers: {
-      "User-Agent": "AuditLens SEO Analyzer/1.0",
-      "Accept": "text/html,application/xhtml+xml",
-    },
-    maxRedirects: 5,
-    validateStatus: (status) => status < 400,
-  });
+  let response;
+  try {
+    response = await axios.get(url, {
+      timeout: 15000,
+      headers: {
+        "User-Agent": "AuditLens SEO Analyzer/1.0",
+        "Accept": "text/html,application/xhtml+xml",
+      },
+      maxRedirects: 5,
+      validateStatus: () => true, // Accept all statuses so we can report them
+    });
+  } catch (err: any) {
+    if (err.code === "ECONNABORTED" || err.message?.includes("timeout")) {
+      throw new Error(`Timeout (15s) — server did not respond`);
+    }
+    if (err.code === "ENOTFOUND") {
+      throw new Error(`DNS error — domain not found`);
+    }
+    if (err.code === "ECONNREFUSED") {
+      throw new Error(`Connection refused — server is down`);
+    }
+    if (err.code === "ECONNRESET") {
+      throw new Error(`Connection reset — server closed the connection`);
+    }
+    if (err.code === "ERR_TLS_CERT_ALTNAME_INVALID" || err.code === "UNABLE_TO_VERIFY_LEAF_SIGNATURE") {
+      throw new Error(`SSL/TLS certificate error`);
+    }
+    throw new Error(err.message || "Network error");
+  }
+
+  if (response.status >= 400) {
+    const statusText = response.statusText || "";
+    throw new Error(`HTTP ${response.status}${statusText ? " " + statusText : ""}`);
+  }
 
   const html = response.data as string;
   const $ = cheerio.load(html);

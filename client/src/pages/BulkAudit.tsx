@@ -1560,7 +1560,9 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                       </td>
                       <td className="px-4 py-3">
                         {page.error ? (
-                          <span className="text-xs text-[#EF4444] font-semibold">ERR</span>
+                          <span className="text-xs text-[#EF4444] font-semibold cursor-help" title={page.error}>
+                            {page.error.length > 20 ? page.error.slice(0, 20) + "\u2026" : page.error}
+                          </span>
                         ) : (
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-bold" style={{ color: getScoreRingColor(page.overallScore) }}>

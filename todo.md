@@ -229,3 +229,5 @@
 
 ## Bug Fixes
 - [x] Fix Thin Content threshold inputs: leftmost digit cannot be edited/changed (switched to string-mirrored text input with onBlur validation)
+- [x] Investigate ERR results when scanning medicarefaq-next-nine.vercel.app pages in Bulk Audit (root cause: pages return HTTP 404 on Vercel preview domain)
+- [x] Improve error reporting: show specific failure reason (HTTP 404, Timeout, DNS error, etc.) instead of generic "ERR" — with tooltip for full message
