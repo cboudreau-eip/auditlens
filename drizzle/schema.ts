@@ -105,3 +105,34 @@ export const auditHistory = mysqlTable("auditHistory", {
 
 export type AuditHistory = typeof auditHistory.$inferSelect;
 export type InsertAuditHistory = typeof auditHistory.$inferInsert;
+
+/* ------------------------------------------------------------------ */
+/*  Scan Snapshots — full result blobs saved to a project              */
+/* ------------------------------------------------------------------ */
+
+export const scanSnapshots = mysqlTable("scanSnapshots", {
+  id: int("id").autoincrement().primaryKey(),
+  /** The project this snapshot belongs to */
+  projectId: int("projectId").notNull(),
+  /** User who saved the snapshot */
+  userId: int("userId").notNull(),
+  /** Which tool produced this snapshot */
+  scanType: mysqlEnum("scanType", [
+    "site_audit",
+    "bulk_audit",
+    "orphan_scan",
+    "thin_content",
+    "redirect_check",
+    "duplicate_scan",
+  ]).notNull(),
+  /** Human-readable label (e.g. "Orphan scan — Apr 24 2026") */
+  label: varchar("label", { length: 255 }).notNull(),
+  /** Compact summary stats stored as JSON (score, totalPages, errorCount, etc.) */
+  summary: text("summary").notNull(),
+  /** Full result payload as JSON — may be large */
+  resultJson: text("resultJson").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ScanSnapshot = typeof scanSnapshots.$inferSelect;
+export type InsertScanSnapshot = typeof scanSnapshots.$inferInsert;

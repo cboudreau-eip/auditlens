@@ -5,9 +5,11 @@ import {
   InsertUser, InsertSitemapProject, SitemapProject, users, sitemapProjects,
   projects, projectSitemaps,
   auditHistory,
+  scanSnapshots,
   type Project, type InsertProject,
   type ProjectSitemap, type InsertProjectSitemap,
   type AuditHistory, type InsertAuditHistory,
+  type ScanSnapshot, type InsertScanSnapshot,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -324,4 +326,59 @@ export async function getDashboardStats() {
     scansByTool: scansByTool.map(s => ({ toolType: s.toolType, count: Number(s.count) })),
     scoreTimeline: scoreTimeline.map(s => ({ date: String(s.date), avgScore: Number(s.avgScore), scanCount: Number(s.scanCount) })),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Scan Snapshots                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Save a full scan result to a project. Returns the new snapshot id. */
+export async function createScanSnapshot(
+  data: Omit<InsertScanSnapshot, 'id' | 'createdAt'>
+): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  const result = await db.insert(scanSnapshots).values(data);
+  return (result as any)[0]?.insertId ?? 0;
+}
+
+/** List all snapshots for a project, newest first. Does NOT include resultJson (too large). */
+export async function listScanSnapshots(projectId: number): Promise<Omit<ScanSnapshot, 'resultJson'>[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      id: scanSnapshots.id,
+      projectId: scanSnapshots.projectId,
+      userId: scanSnapshots.userId,
+      scanType: scanSnapshots.scanType,
+      label: scanSnapshots.label,
+      summary: scanSnapshots.summary,
+      createdAt: scanSnapshots.createdAt,
+    })
+    .from(scanSnapshots)
+    .where(eq(scanSnapshots.projectId, projectId))
+    .orderBy(desc(scanSnapshots.createdAt));
+}
+
+/** Get a single snapshot including the full result JSON. */
+export async function getScanSnapshot(id: number): Promise<ScanSnapshot | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(scanSnapshots).where(eq(scanSnapshots.id, id)).limit(1);
+  return rows[0];
+}
+
+/** Delete a snapshot. Caller must verify ownership before calling. */
+export async function deleteScanSnapshot(id: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.delete(scanSnapshots).where(eq(scanSnapshots.id, id));
+}
+
+/** Delete all snapshots for a project (used when deleting a project). */
+export async function deleteProjectScanSnapshots(projectId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(scanSnapshots).where(eq(scanSnapshots.projectId, projectId));
 }

@@ -29,6 +29,13 @@
       "when": 1776098051262,
       "tag": "0003_misty_valkyrie",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1777041498533,
+      "tag": "0004_serious_shockwave",
+      "breakpoints": true
     }
   ]
 }

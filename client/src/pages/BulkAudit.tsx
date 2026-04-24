@@ -36,6 +36,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
+import SaveToProjectDialog from "@/components/SaveToProjectDialog";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 type InputMode = "sitemap" | "urllist";
 type SortField = "url" | "overallScore" | "passed" | "warnings" | "failed";
@@ -136,6 +138,10 @@ export default function BulkAudit() {
   const [minFailed, setMinFailed] = useState<number>(0);
   // ERR-only filter — show only pages that failed to fetch
   const [onlyErr, setOnlyErr] = useState(false);
+
+  // Save snapshot dialog
+  const [showSaveToProject, setShowSaveToProject] = useState(false);
+  const { user } = useAuth();
 
   // Job-based progress tracking
   const [jobId, setJobId] = useState<string | null>(null);
@@ -1175,6 +1181,19 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                     </DropdownMenuContent>
                   </DropdownMenu>
 
+                  {/* Save Snapshot */}
+                  <button
+                    onClick={() => setShowSaveToProject(true)}
+                    className="px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5"
+                    style={{
+                      background: "rgba(139,92,246,0.1)",
+                      color: "#A78BFA",
+                      border: "1px solid rgba(139,92,246,0.25)",
+                    }}
+                  >
+                    Save Snapshot
+                  </button>
+
                   {/* New Audit */}
                   <button
                     onClick={handleReset}
@@ -1691,6 +1710,24 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
     </div>
         </main>
       </div>
+
+      {/* Save Snapshot to Project dialog */}
+      {results && showSaveToProject && (
+        <SaveToProjectDialog
+          open={showSaveToProject}
+          onClose={() => setShowSaveToProject(false)}
+          scanType="bulk_audit"
+          defaultLabel={`Bulk audit — ${results.totalPages} pages — ${new Date().toLocaleDateString()}`}
+          summary={{
+            totalPages: results.totalPages,
+            completedPages: results.completedPages,
+            failedPages: results.failedPages,
+            topIssues: results.topIssues.slice(0, 3).map((i) => i.issue),
+          }}
+          resultJson={JSON.stringify(results)}
+          userId={user?.id ?? 0}
+        />
+      )}
     </div>
   );
 }

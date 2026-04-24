@@ -4,6 +4,8 @@
  * Checks are grouped by category with collapsible sections
  */
 import { useState } from "react";
+import SaveToProjectDialog from "@/components/SaveToProjectDialog";
+import { useAuth } from "@/_core/hooks/useAuth";
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import { trpc } from "@/lib/trpc";
@@ -359,6 +361,10 @@ export default function SiteAudit() {
 
   const isLoading = auditMutation.isPending;
 
+  // Save snapshot dialog
+  const [showSaveToProject, setShowSaveToProject] = useState(false);
+  const { user } = useAuth();
+
   // Group checks by category and apply filter
   const getGroupedChecks = () => {
     if (!result) return [];
@@ -549,16 +555,25 @@ export default function SiteAudit() {
                       {result.totalChecks} checks across {categoryOrder.filter((cat) => result.checks.some((c) => c.category === cat)).length} categories
                     </p>
                   </div>
-                  <FilterTabs
-                    active={filter}
-                    onChange={setFilter}
-                    counts={{
-                      all: result.totalChecks,
-                      pass: result.passed,
-                      warning: result.warnings,
-                      fail: result.failed,
-                    }}
-                  />
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => setShowSaveToProject(true)}
+                      className="px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5"
+                      style={{ background: "rgba(139,92,246,0.1)", color: "#A78BFA", border: "1px solid rgba(139,92,246,0.25)" }}
+                    >
+                      Save Snapshot
+                    </button>
+                    <FilterTabs
+                      active={filter}
+                      onChange={setFilter}
+                      counts={{
+                        all: result.totalChecks,
+                        pass: result.passed,
+                        warning: result.warnings,
+                        fail: result.failed,
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {groupedChecks.length > 0 ? (
@@ -596,6 +611,26 @@ export default function SiteAudit() {
           )}
         </main>
       </div>
+
+      {/* Save Snapshot to Project dialog */}
+      {result && showSaveToProject && (
+        <SaveToProjectDialog
+          open={showSaveToProject}
+          onClose={() => setShowSaveToProject(false)}
+          scanType="site_audit"
+          defaultLabel={`Site audit — ${result.url.replace(/^https?:\/\//, "").slice(0, 40)} — ${new Date().toLocaleDateString()}`}
+          summary={{
+            url: result.url,
+            overallScore: result.overallScore,
+            grade: result.grade,
+            passed: result.passed,
+            warnings: result.warnings,
+            failed: result.failed,
+          }}
+          resultJson={JSON.stringify(result)}
+          userId={user?.id ?? 0}
+        />
+      )}
     </div>
   );
 }

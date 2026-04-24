@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import LoadFromProject from "@/components/LoadFromProject";
+import SaveToProjectDialog from "@/components/SaveToProjectDialog";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -81,6 +83,7 @@ const SEVERITY_CONFIG: Record<
 export default function OrphanScan() {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
+  const { user } = useAuth();
 
   /* Input state */
   const [inputMode, setInputMode] = useState<"sitemap" | "paste">("sitemap");
@@ -97,9 +100,12 @@ export default function OrphanScan() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
-  /* Save modal */
+  /* Save modal (legacy — save as orphan project) */
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [projectName, setProjectName] = useState("");
+
+  /* Save to Project snapshot dialog */
+  const [showSaveToProject, setShowSaveToProject] = useState(false);
 
   /* Export dropdown */
   const [showExportMenu, setShowExportMenu] = useState(false);
@@ -449,6 +455,14 @@ export default function OrphanScan() {
                     <Save size={15} />
                     Save as Project
                   </button>
+                  <button
+                    onClick={() => setShowSaveToProject(true)}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all hover:brightness-110"
+                    style={{ background: "rgba(139,92,246,0.12)", color: "#A78BFA", border: "1px solid rgba(139,92,246,0.25)" }}
+                  >
+                    <Save size={15} />
+                    Save Snapshot
+                  </button>
                 </div>
               </div>
 
@@ -728,6 +742,24 @@ export default function OrphanScan() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Save Snapshot to Project dialog */}
+      {analysis && showSaveToProject && (
+        <SaveToProjectDialog
+          open={showSaveToProject}
+          onClose={() => setShowSaveToProject(false)}
+          scanType="orphan_scan"
+          defaultLabel={`Orphan scan — ${new Date().toLocaleDateString()}`}
+          summary={{
+            totalPages: analysis.totalPages,
+            orphanCount: analysis.orphanCount,
+            weakCount: analysis.weakCount,
+            healthyCount: analysis.healthyCount,
+          }}
+          resultJson={JSON.stringify(analysis)}
+          userId={user?.id ?? 0}
+        />
       )}
     </div>
   );

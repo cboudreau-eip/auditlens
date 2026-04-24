@@ -7,6 +7,7 @@ import TopBar from "@/components/TopBar";
 import {
   FolderOpen, Plus, Pencil, Trash2, Globe, List, ArrowLeft,
   Loader2, ChevronRight, Search, Layers, Unlink, Copy, ExternalLink,
+  History, Eye, X, BarChart3, FileSearch, AlignLeft, Gauge,
 } from "lucide-react";
 
 type Sitemap = {
@@ -86,6 +87,27 @@ export default function ProjectDetail() {
     setEditName(s.name);
     setEditContent(s.content);
     setEditType(s.type);
+  };
+
+  /* ── Scan history ── */
+  const { data: snapshots, isLoading: loadingSnapshots, refetch: refetchSnapshots } = trpc.scans.list.useQuery({ projectId });
+  const deleteSnapshotMut = trpc.scans.delete.useMutation({
+    onSuccess: () => {
+      refetchSnapshots();
+      toast.success("Snapshot deleted");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const [viewingSnapshot, setViewingSnapshot] = useState<{ id: number; label: string; scanType: string; summary: string; createdAt: string | Date } | null>(null);
+  const [deletingSnapshotId, setDeletingSnapshotId] = useState<number | null>(null);
+
+  const SCAN_TYPE_LABELS: Record<string, { label: string; icon: any; color: string }> = {
+    site_audit:    { label: "Site Audit",    icon: Gauge,       color: "#00F0FF" },
+    bulk_audit:    { label: "Bulk Audit",    icon: Layers,      color: "#34D399" },
+    orphan_scan:   { label: "Orphan Scan",   icon: Unlink,      color: "#FBBF24" },
+    thin_content:  { label: "Thin Content",  icon: AlignLeft,   color: "#A78BFA" },
+    redirect_check:{ label: "Redirect Check",icon: Search,      color: "#F97316" },
+    duplicate_scan:{ label: "Duplicates",    icon: Copy,        color: "#EC4899" },
   };
 
   /* ── Quick-launch tools ── */
@@ -369,6 +391,99 @@ export default function ProjectDetail() {
             )}
           </div>
 
+          {/* Scan History */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold flex items-center gap-2" style={{ color: "#94A3B8" }}>
+                <History size={15} style={{ color: "#A78BFA" }} />
+                Saved Scan Snapshots ({snapshots?.length ?? 0})
+              </h2>
+            </div>
+
+            {loadingSnapshots && (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 size={18} className="animate-spin" style={{ color: "#A78BFA" }} />
+              </div>
+            )}
+
+            {!loadingSnapshots && (!snapshots || snapshots.length === 0) && (
+              <div
+                className="flex flex-col items-center justify-center py-10 rounded-2xl"
+                style={{ border: "1px dashed rgba(167,139,250,0.15)", background: "rgba(167,139,250,0.02)" }}
+              >
+                <History size={28} style={{ color: "#1E293B" }} className="mb-3" />
+                <p className="text-xs" style={{ color: "#475569" }}>
+                  No saved snapshots yet. Run a scan and click &ldquo;Save Snapshot&rdquo; to save results here.
+                </p>
+              </div>
+            )}
+
+            {!loadingSnapshots && snapshots && snapshots.length > 0 && (
+              <div className="space-y-2">
+                {snapshots.map((snap) => {
+                  const cfg = SCAN_TYPE_LABELS[snap.scanType] ?? { label: snap.scanType, icon: FileSearch, color: "#94A3B8" };
+                  const Icon = cfg.icon;
+                  let summaryObj: Record<string, unknown> = {};
+                  try { summaryObj = JSON.parse(snap.summary); } catch {}
+                  return (
+                    <div
+                      key={snap.id}
+                      className="group flex items-center gap-4 rounded-xl px-4 py-3 transition-all"
+                      style={{ background: "#111A2E", border: "1px solid rgba(167,139,250,0.08)" }}
+                    >
+                      {/* Icon + type */}
+                      <div
+                        className="flex items-center justify-center w-8 h-8 rounded-lg flex-shrink-0"
+                        style={{ background: `${cfg.color}15` }}
+                      >
+                        <Icon size={15} style={{ color: cfg.color }} />
+                      </div>
+
+                      {/* Label + meta */}
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium truncate" style={{ color: "#E0E6ED" }}>{snap.label}</div>
+                        <div className="flex items-center gap-3 mt-0.5">
+                          <span className="text-[11px] font-medium" style={{ color: cfg.color }}>{cfg.label}</span>
+                          <span className="text-[11px]" style={{ color: "#475569" }}>
+                            {new Date(snap.createdAt).toLocaleString()}
+                          </span>
+                          {summaryObj.totalPages !== undefined && (
+                            <span className="text-[11px]" style={{ color: "#64748B" }}>
+                              {String(summaryObj.totalPages)} pages
+                            </span>
+                          )}
+                          {summaryObj.overallScore !== undefined && (
+                            <span className="text-[11px] font-bold" style={{ color: "#34D399" }}>
+                              Score: {String(summaryObj.overallScore)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => setViewingSnapshot(snap as any)}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all"
+                          style={{ background: "rgba(0,240,255,0.08)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.15)" }}
+                        >
+                          <Eye size={12} /> View
+                        </button>
+                        <button
+                          onClick={() => setDeletingSnapshotId(snap.id)}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all"
+                          style={{ background: "rgba(239,68,68,0.08)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.15)" }}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Add sitemap modal */}
           {showAdd && (
             <div
@@ -508,6 +623,109 @@ export default function ProjectDetail() {
           )}
         </main>
       </div>
+
+      {/* View Snapshot modal */}
+      {viewingSnapshot && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(0,0,0,0.75)" }}
+          onClick={() => setViewingSnapshot(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl p-6 max-h-[80vh] overflow-y-auto"
+            style={{ background: "#111A2E", border: "1px solid rgba(167,139,250,0.2)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  {(() => {
+                    const cfg = SCAN_TYPE_LABELS[viewingSnapshot.scanType] ?? { label: viewingSnapshot.scanType, icon: FileSearch, color: "#94A3B8" };
+                    const Icon = cfg.icon;
+                    return (
+                      <>
+                        <Icon size={15} style={{ color: cfg.color }} />
+                        <span className="text-xs font-semibold" style={{ color: cfg.color }}>{cfg.label}</span>
+                      </>
+                    );
+                  })()}
+                </div>
+                <h2 className="text-base font-bold" style={{ color: "#E0E6ED" }}>{viewingSnapshot.label}</h2>
+                <p className="text-xs mt-0.5" style={{ color: "#475569" }}>
+                  Saved {new Date(viewingSnapshot.createdAt).toLocaleString()}
+                </p>
+              </div>
+              <button onClick={() => setViewingSnapshot(null)} style={{ color: "#64748B" }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="rounded-xl p-4" style={{ background: "#0B1120", border: "1px solid rgba(255,255,255,0.06)" }}>
+              <h3 className="text-xs uppercase font-semibold mb-3" style={{ color: "#64748B" }}>Summary</h3>
+              <div className="grid grid-cols-2 gap-3">
+                {Object.entries(JSON.parse(viewingSnapshot.summary)).map(([key, val]) => (
+                  <div key={key} className="flex flex-col">
+                    <span className="text-[10px] uppercase tracking-wider" style={{ color: "#475569" }}>
+                      {key.replace(/([A-Z])/g, " $1").trim()}
+                    </span>
+                    <span className="text-sm font-semibold mt-0.5" style={{ color: "#E0E6ED" }}>
+                      {Array.isArray(val) ? (val as string[]).join(", ") || "—" : String(val ?? "—")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end mt-5">
+              <button
+                onClick={() => setViewingSnapshot(null)}
+                className="px-4 py-2 rounded-xl text-sm"
+                style={{ color: "#8B95A5", background: "rgba(139,149,165,0.08)" }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Snapshot confirmation */}
+      {deletingSnapshotId !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(0,0,0,0.7)" }}
+          onClick={() => setDeletingSnapshotId(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl p-6"
+            style={{ background: "#111A2E", border: "1px solid rgba(239,68,68,0.2)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold mb-2" style={{ color: "#E0E6ED" }}>Delete Snapshot?</h2>
+            <p className="text-sm mb-6" style={{ color: "#64748B" }}>
+              This snapshot will be permanently deleted and cannot be recovered.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setDeletingSnapshotId(null)}
+                className="px-4 py-2 rounded-xl text-sm transition-colors"
+                style={{ color: "#8B95A5", background: "rgba(139,149,165,0.08)" }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { deleteSnapshotMut.mutate({ id: deletingSnapshotId }); setDeletingSnapshotId(null); }}
+                disabled={deleteSnapshotMut.isPending}
+                className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 transition-all"
+                style={{ background: "#EF4444", color: "#fff" }}
+              >
+                {deleteSnapshotMut.isPending && <Loader2 size={14} className="animate-spin" />}
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

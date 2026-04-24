@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
+import SaveToProjectDialog from "@/components/SaveToProjectDialog";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -109,6 +111,10 @@ export default function ThinContent() {
 
   /* Export dropdown */
   const [showExportMenu, setShowExportMenu] = useState(false);
+
+  /* Save snapshot dialog */
+  const [showSaveToProject, setShowSaveToProject] = useState(false);
+  const { user } = useAuth();
 
   /* ── tRPC mutations ─────────────────────────────────────────────── */
   const scanMut = trpc.thinContent.scan.useMutation({
@@ -738,6 +744,17 @@ ${pages.map(p => `<tr>
                     </button>
                   )}
 
+                  {/* Save Snapshot */}
+                  {results && (
+                    <button
+                      onClick={() => setShowSaveToProject(true)}
+                      className="px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2"
+                      style={{ background: "rgba(139,92,246,0.1)", color: "#A78BFA", border: "1px solid rgba(139,92,246,0.25)" }}
+                    >
+                      Save Snapshot
+                    </button>
+                  )}
+
                   {/* Export dropdown */}
                   <div className="relative">
                     <button
@@ -1003,6 +1020,25 @@ ${pages.map(p => `<tr>
           )}
         </main>
       </div>
+
+      {/* Save Snapshot to Project dialog */}
+      {results && showSaveToProject && (
+        <SaveToProjectDialog
+          open={showSaveToProject}
+          onClose={() => setShowSaveToProject(false)}
+          scanType="thin_content"
+          defaultLabel={`Thin content scan — ${results.totalPages} pages — ${new Date().toLocaleDateString()}`}
+          summary={{
+            totalPages: results.totalPages,
+            thinPages: results.thinPages,
+            adequatePages: results.adequatePages,
+            goodPages: results.goodPages,
+            averageWordCount: results.averageWordCount,
+          }}
+          resultJson={JSON.stringify(results)}
+          userId={user?.id ?? 0}
+        />
+      )}
     </div>
   );
 }

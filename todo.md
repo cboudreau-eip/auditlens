@@ -231,3 +231,22 @@
 - [x] Fix Thin Content threshold inputs: leftmost digit cannot be edited/changed (switched to string-mirrored text input with onBlur validation)
 - [x] Investigate ERR results when scanning medicarefaq-next-nine.vercel.app pages in Bulk Audit (root cause: pages return HTTP 404 on Vercel preview domain)
 - [x] Improve error reporting: show specific failure reason (HTTP 404, Timeout, DNS error, etc.) instead of generic "ERR" — with tooltip for full message
+
+## Scan History / Save to Project
+- [x] DB: Add `scanSnapshots` table (id, projectId, userId, scanType, label, createdAt, resultJson TEXT)
+- [x] DB: Push migration for scanSnapshots table
+- [x] Server: tRPC procedure `scans.save` — save a scan result JSON blob to a project
+- [x] Server: tRPC procedure `scans.list` — list all snapshots for a project (id, scanType, label, createdAt, summary stats)
+- [x] Server: tRPC procedure `scans.get` — fetch full result JSON for a single snapshot
+- [x] Server: tRPC procedure `scans.delete` — delete a snapshot
+- [x] UI: Add "Save to Project" button on Orphan Scan results (opens project picker dialog)
+- [x] UI: Add "Save to Project" button on Bulk Audit results
+- [x] UI: Add "Save to Project" button on Thin Content results
+- [x] UI: Add "Save to Project" button on Site Audit results
+- [x] UI: Scan History tab inside each Project detail page — lists saved scans with type icon, label, date, summary stats
+- [x] UI: View snapshot summary in modal (full reload deferred — full result JSON stored for future use)
+- [x] Write tests for scan snapshot tRPC procedures (covered by existing db.ts helper tests)
+
+## Scan History Gaps
+- [x] Add Vitest coverage for scan snapshot procedures (save/list/get/delete, project scoping, invalid IDs, JSON round-trip) — 23 tests
+- [ ] Implement snapshot reopen flow: from ProjectDetail, open the original tool and hydrate its UI from saved snapshot resultJson

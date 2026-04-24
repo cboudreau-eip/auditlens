@@ -35,6 +35,10 @@ import {
   createAuditRecord,
   getDashboardStats,
   listRecentAudits,
+  createScanSnapshot,
+  listScanSnapshots,
+  getScanSnapshot,
+  deleteScanSnapshot,
 } from "./db";
 
 const projectRouter = router({
@@ -622,6 +626,48 @@ export const appRouter = router({
       }))
       .mutation(async ({ input }) => {
         return await fetchPageSpeedInsights(input.url, input.strategy);
+      }),
+  }),
+
+  /** ── Scan Snapshots ─────────────────────────────────── */
+  scans: router({
+    /** Save a scan result to a project */
+    save: publicProcedure
+      .input(z.object({
+        projectId: z.number().int().positive(),
+        userId: z.number().int().positive(),
+        scanType: z.enum(["site_audit", "bulk_audit", "orphan_scan", "thin_content", "redirect_check", "duplicate_scan"]),
+        label: z.string().min(1).max(255),
+        summary: z.string(), // JSON string of compact stats
+        resultJson: z.string(), // Full result JSON
+      }))
+      .mutation(async ({ input }) => {
+        const id = await createScanSnapshot(input);
+        return { id };
+      }),
+
+    /** List all snapshots for a project (no resultJson — lightweight) */
+    list: publicProcedure
+      .input(z.object({ projectId: z.number().int().positive() }))
+      .query(async ({ input }) => {
+        return await listScanSnapshots(input.projectId);
+      }),
+
+    /** Get a single snapshot including full result JSON */
+    get: publicProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .query(async ({ input }) => {
+        const snapshot = await getScanSnapshot(input.id);
+        if (!snapshot) throw new Error('Snapshot not found');
+        return snapshot;
+      }),
+
+    /** Delete a snapshot */
+    delete: publicProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ input }) => {
+        await deleteScanSnapshot(input.id);
+        return { success: true };
       }),
   }),
 });
