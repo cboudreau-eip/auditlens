@@ -3,7 +3,7 @@
  * New scan form (sitemap URL or paste URLs), results table,
  * and "Save as Project" to persist results.
  */
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
@@ -30,6 +30,8 @@ import { toast } from "sonner";
 import LoadFromProject from "@/components/LoadFromProject";
 import SaveToProjectDialog from "@/components/SaveToProjectDialog";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useSnapshot } from "@/contexts/SnapshotContext";
+import SnapshotBanner from "@/components/SnapshotBanner";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -84,6 +86,10 @@ export default function OrphanScan() {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
   const { user } = useAuth();
+  const { snapshot, clearSnapshot } = useSnapshot();
+
+  /* Snapshot rehydration — load saved data when navigating from ProjectDetail */
+  const [isSnapshotView, setIsSnapshotView] = useState(false);
 
   /* Input state */
   const [inputMode, setInputMode] = useState<"sitemap" | "paste">("sitemap");
@@ -109,6 +115,20 @@ export default function OrphanScan() {
 
   /* Export dropdown */
   const [showExportMenu, setShowExportMenu] = useState(false);
+
+  /* ── Snapshot rehydration ────────────────────────────────────── */
+  useEffect(() => {
+    if (snapshot && snapshot.scanType === "orphan_scan") {
+      try {
+        const parsed = JSON.parse(snapshot.resultJson) as OrphanAnalysis;
+        setAnalysis(parsed);
+        setIsSnapshotView(true);
+      } catch {
+        toast.error("Failed to load snapshot data");
+        clearSnapshot();
+      }
+    }
+  }, [snapshot, clearSnapshot]);
 
   /* ── tRPC mutations ─────────────────────────────────────────────── */
   const scanSitemapMut = trpc.seo.detectOrphans.useMutation({
@@ -262,6 +282,9 @@ export default function OrphanScan() {
       <div className="ml-[220px] min-h-screen flex flex-col">
         <TopBar />
         <main className="flex-1 px-8 pb-10 pt-0">
+
+          {/* Snapshot banner */}
+          {isSnapshotView && <SnapshotBanner />}
 
           {/* Header */}
           <div className="flex items-center gap-4 pt-7 mb-7">

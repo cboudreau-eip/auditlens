@@ -249,7 +249,13 @@
 
 ## Scan History Gaps
 - [x] Add Vitest coverage for scan snapshot procedures (save/list/get/delete, project scoping, invalid IDs, JSON round-trip) — 23 tests
-- [ ] Implement snapshot reopen flow: from ProjectDetail, open the original tool and hydrate its UI from saved snapshot resultJson
+- [x] Implement snapshot reopen flow: from ProjectDetail, click "View Full Results" to navigate to the original tool with saved data pre-loaded
+- [x] Create shared snapshot context to pass snapshot data between ProjectDetail and tool pages
+- [x] Add rehydration support to OrphanScan (load saved orphan analysis into full UI)
+- [x] Add rehydration support to BulkAudit (load saved bulk audit results into full UI)
+- [x] Add rehydration support to ThinContent (load saved thin content results into full UI)
+- [x] Add rehydration support to SiteAudit (load saved site audit results into full UI)
+- [x] Update ProjectDetail View button to navigate to tool with snapshot ID query param (View Full Results button fetches full JSON, loads into SnapshotContext, navigates to tool)
 
 ## Bug Fixes (Round 3)
 - [x] Fix Save Snapshot in Orphan Scan: snapshot appears to save without error but does not appear in project's Saved Scan Snapshots panel (root cause: userId=0 failed server-side validation; fixed by moving userId resolution to server via ctx.user)

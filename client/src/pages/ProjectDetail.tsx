@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSnapshot } from "@/contexts/SnapshotContext";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { useParams, useLocation, Link } from "wouter";
@@ -87,6 +88,16 @@ export default function ProjectDetail() {
     setEditName(s.name);
     setEditContent(s.content);
     setEditType(s.type);
+  };
+
+  const { loadSnapshot } = useSnapshot();
+
+  /* Scan type → route mapping for "View Full Results" */
+  const SCAN_TYPE_ROUTES: Record<string, string> = {
+    site_audit: "/audit",
+    bulk_audit: "/bulk-audit",
+    orphan_scan: "/orphan-pages/scan",
+    thin_content: "/thin-content",
   };
 
   /* ── Scan history ── */
@@ -676,7 +687,7 @@ export default function ProjectDetail() {
               </div>
             </div>
 
-            <div className="flex justify-end mt-5">
+            <div className="flex justify-end gap-3 mt-5">
               <button
                 onClick={() => setViewingSnapshot(null)}
                 className="px-4 py-2 rounded-xl text-sm"
@@ -684,6 +695,33 @@ export default function ProjectDetail() {
               >
                 Close
               </button>
+              {SCAN_TYPE_ROUTES[viewingSnapshot.scanType] && (
+                <button
+                  onClick={async () => {
+                    try {
+                      const full = await utils.scans.get.fetch({ id: viewingSnapshot.id });
+                      if (full) {
+                        loadSnapshot({
+                          id: viewingSnapshot.id,
+                          scanType: viewingSnapshot.scanType,
+                          label: viewingSnapshot.label,
+                          createdAt: typeof viewingSnapshot.createdAt === 'string' ? viewingSnapshot.createdAt : viewingSnapshot.createdAt.toISOString(),
+                          resultJson: full.resultJson,
+                        });
+                        setViewingSnapshot(null);
+                        navigate(SCAN_TYPE_ROUTES[viewingSnapshot.scanType]);
+                      }
+                    } catch {
+                      toast.error("Failed to load full snapshot");
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5"
+                  style={{ background: "rgba(0,240,255,0.12)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.25)" }}
+                >
+                  <ExternalLink size={14} />
+                  View Full Results
+                </button>
+              )}
             </div>
           </div>
         </div>

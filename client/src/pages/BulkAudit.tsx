@@ -38,6 +38,9 @@ import {
 import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
 import SaveToProjectDialog from "@/components/SaveToProjectDialog";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useSnapshot } from "@/contexts/SnapshotContext";
+import SnapshotBanner from "@/components/SnapshotBanner";
+import { toast } from "sonner";
 
 type InputMode = "sitemap" | "urllist";
 type SortField = "url" | "overallScore" | "passed" | "warnings" | "failed";
@@ -142,6 +145,23 @@ export default function BulkAudit() {
   // Save snapshot dialog
   const [showSaveToProject, setShowSaveToProject] = useState(false);
   const { user } = useAuth();
+  const { snapshot, clearSnapshot } = useSnapshot();
+  const [isSnapshotView, setIsSnapshotView] = useState(false);
+
+  /* ── Snapshot rehydration ────────────────────────────────────── */
+  useEffect(() => {
+    if (snapshot && snapshot.scanType === "bulk_audit") {
+      try {
+        const parsed = JSON.parse(snapshot.resultJson) as BulkAuditSummary;
+        setResults(parsed);
+        setPhase("results");
+        setIsSnapshotView(true);
+      } catch {
+        toast.error("Failed to load snapshot data");
+        clearSnapshot();
+      }
+    }
+  }, [snapshot, clearSnapshot]);
 
   // Job-based progress tracking
   const [jobId, setJobId] = useState<string | null>(null);
@@ -693,6 +713,9 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
         <TopBar />
         <main className="px-6 pb-8 flex-1">
     <div className="space-y-6">
+      {/* Snapshot banner */}
+      {isSnapshotView && <SnapshotBanner />}
+
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-white mb-1">Bulk Site Audit</h1>

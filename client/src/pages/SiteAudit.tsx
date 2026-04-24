@@ -3,9 +3,11 @@
  * URL input -> server-side fetch -> scrollable report card with grades
  * Checks are grouped by category with collapsible sections
  */
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import SaveToProjectDialog from "@/components/SaveToProjectDialog";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useSnapshot } from "@/contexts/SnapshotContext";
+import SnapshotBanner from "@/components/SnapshotBanner";
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import { trpc } from "@/lib/trpc";
@@ -364,6 +366,22 @@ export default function SiteAudit() {
   // Save snapshot dialog
   const [showSaveToProject, setShowSaveToProject] = useState(false);
   const { user } = useAuth();
+  const { snapshot, clearSnapshot } = useSnapshot();
+  const [isSnapshotView, setIsSnapshotView] = useState(false);
+
+  /* ── Snapshot rehydration ────────────────────────────────────── */
+  useEffect(() => {
+    if (snapshot && snapshot.scanType === "site_audit") {
+      try {
+        const parsed = JSON.parse(snapshot.resultJson) as AuditResult;
+        setResult(parsed);
+        setUrl(parsed.url);
+        setIsSnapshotView(true);
+      } catch {
+        clearSnapshot();
+      }
+    }
+  }, [snapshot, clearSnapshot]);
 
   // Group checks by category and apply filter
   const getGroupedChecks = () => {
@@ -392,6 +410,9 @@ export default function SiteAudit() {
       <div className="ml-[220px] min-h-screen flex flex-col">
         <TopBar />
         <main className="px-6 pb-8 flex-1">
+          {/* Snapshot banner */}
+          {isSnapshotView && <SnapshotBanner />}
+
           {/* URL Input Section */}
           <div className="card-dark p-6 mb-6">
             <h2 className="text-lg font-bold text-white mb-1">On-Page SEO Audit</h2>

@@ -3,7 +3,7 @@
  * Scans pages for content depth: word count, reading time, content ratio.
  * Supports sitemap URL or pasted URL list input with custom thresholds.
  */
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import { trpc } from "@/lib/trpc";
@@ -34,6 +34,8 @@ import { toast } from "sonner";
 import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
 import SaveToProjectDialog from "@/components/SaveToProjectDialog";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useSnapshot } from "@/contexts/SnapshotContext";
+import SnapshotBanner from "@/components/SnapshotBanner";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -115,6 +117,22 @@ export default function ThinContent() {
   /* Save snapshot dialog */
   const [showSaveToProject, setShowSaveToProject] = useState(false);
   const { user } = useAuth();
+  const { snapshot, clearSnapshot } = useSnapshot();
+  const [isSnapshotView, setIsSnapshotView] = useState(false);
+
+  /* ── Snapshot rehydration ────────────────────────────────────── */
+  useEffect(() => {
+    if (snapshot && snapshot.scanType === "thin_content") {
+      try {
+        const parsed = JSON.parse(snapshot.resultJson) as ThinContentSummary;
+        setResults(parsed);
+        setIsSnapshotView(true);
+      } catch {
+        toast.error("Failed to load snapshot data");
+        clearSnapshot();
+      }
+    }
+  }, [snapshot, clearSnapshot]);
 
   /* ── tRPC mutations ─────────────────────────────────────────────── */
   const scanMut = trpc.thinContent.scan.useMutation({
@@ -426,6 +444,9 @@ ${pages.map(p => `<tr>
       <div className="ml-[220px] min-h-screen flex flex-col">
         <TopBar />
         <main className="px-6 pb-8 flex-1">
+          {/* Snapshot banner */}
+          {isSnapshotView && <SnapshotBanner />}
+
           {/* ── Header ─────────────────────────────────────────── */}
           <div className="flex items-center justify-between mb-6">
             <div>
