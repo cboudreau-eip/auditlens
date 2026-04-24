@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mediumtext, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -129,8 +129,8 @@ export const scanSnapshots = mysqlTable("scanSnapshots", {
   label: varchar("label", { length: 255 }).notNull(),
   /** Compact summary stats stored as JSON (score, totalPages, errorCount, etc.) */
   summary: text("summary").notNull(),
-  /** Full result payload as JSON — may be large */
-  resultJson: text("resultJson").notNull(),
+  /** Full result payload as JSON — may be large (up to 16 MB) */
+  resultJson: mediumtext("resultJson").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 

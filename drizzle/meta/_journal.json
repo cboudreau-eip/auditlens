@@ -36,6 +36,13 @@
       "when": 1777041498533,
       "tag": "0004_serious_shockwave",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1777045031533,
+      "tag": "0005_stale_anthem",
+      "breakpoints": true
     }
   ]
 }

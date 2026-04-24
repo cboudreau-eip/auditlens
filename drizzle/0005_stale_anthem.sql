@@ -1,0 +1,1 @@
+ALTER TABLE `scanSnapshots` MODIFY COLUMN `resultJson` mediumtext NOT NULL;

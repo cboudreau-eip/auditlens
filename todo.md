@@ -253,3 +253,6 @@
 
 ## Bug Fixes (Round 3)
 - [x] Fix Save Snapshot in Orphan Scan: snapshot appears to save without error but does not appear in project's Saved Scan Snapshots panel (root cause: userId=0 failed server-side validation; fixed by moving userId resolution to server via ctx.user)
+
+## Bug Fixes (Round 4)
+- [x] Fix Save Snapshot still failing: root cause was MySQL TEXT column limit (64 KB) — a 503-page scan produces ~250 KB of JSON; fixed by migrating resultJson column from TEXT to MEDIUMTEXT (16 MB limit)
