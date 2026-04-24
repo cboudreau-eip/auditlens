@@ -758,7 +758,6 @@ export default function OrphanScan() {
             healthyCount: analysis.healthyCount,
           }}
           resultJson={JSON.stringify(analysis)}
-          userId={user?.id ?? 0}
         />
       )}
     </div>

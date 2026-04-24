@@ -635,14 +635,15 @@ export const appRouter = router({
     save: publicProcedure
       .input(z.object({
         projectId: z.number().int().positive(),
-        userId: z.number().int().positive(),
         scanType: z.enum(["site_audit", "bulk_audit", "orphan_scan", "thin_content", "redirect_check", "duplicate_scan"]),
         label: z.string().min(1).max(255),
         summary: z.string(), // JSON string of compact stats
         resultJson: z.string(), // Full result JSON
       }))
-      .mutation(async ({ input }) => {
-        const id = await createScanSnapshot(input);
+      .mutation(async ({ input, ctx }) => {
+        // Use userId from session if available, fall back to 0 for unauthenticated saves
+        const userId = ctx.user?.id ?? 0;
+        const id = await createScanSnapshot({ ...input, userId });
         return { id };
       }),
 

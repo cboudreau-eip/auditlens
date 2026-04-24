@@ -1036,7 +1036,6 @@ ${pages.map(p => `<tr>
             averageWordCount: results.averageWordCount,
           }}
           resultJson={JSON.stringify(results)}
-          userId={user?.id ?? 0}
         />
       )}
     </div>

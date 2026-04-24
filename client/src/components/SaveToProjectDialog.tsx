@@ -41,7 +41,6 @@ interface SaveToProjectDialogProps {
   defaultLabel: string;
   summary: object;
   resultJson: string;
-  userId: number;
 }
 
 export default function SaveToProjectDialog({
@@ -51,7 +50,6 @@ export default function SaveToProjectDialog({
   defaultLabel,
   summary,
   resultJson,
-  userId,
 }: SaveToProjectDialogProps) {
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [label, setLabel] = useState(defaultLabel);
@@ -79,7 +77,6 @@ export default function SaveToProjectDialog({
     if (!selectedProjectId) return;
     saveMutation.mutate({
       projectId: selectedProjectId,
-      userId,
       scanType,
       label: label.trim() || defaultLabel,
       summary: JSON.stringify(summary),

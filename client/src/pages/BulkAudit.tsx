@@ -1725,7 +1725,6 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
             topIssues: results.topIssues.slice(0, 3).map((i) => i.issue),
           }}
           resultJson={JSON.stringify(results)}
-          userId={user?.id ?? 0}
         />
       )}
     </div>

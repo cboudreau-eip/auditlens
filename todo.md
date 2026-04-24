@@ -250,3 +250,6 @@
 ## Scan History Gaps
 - [x] Add Vitest coverage for scan snapshot procedures (save/list/get/delete, project scoping, invalid IDs, JSON round-trip) — 23 tests
 - [ ] Implement snapshot reopen flow: from ProjectDetail, open the original tool and hydrate its UI from saved snapshot resultJson
+
+## Bug Fixes (Round 3)
+- [x] Fix Save Snapshot in Orphan Scan: snapshot appears to save without error but does not appear in project's Saved Scan Snapshots panel (root cause: userId=0 failed server-side validation; fixed by moving userId resolution to server via ctx.user)

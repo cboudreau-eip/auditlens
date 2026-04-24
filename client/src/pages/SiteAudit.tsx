@@ -628,7 +628,6 @@ export default function SiteAudit() {
             failed: result.failed,
           }}
           resultJson={JSON.stringify(result)}
-          userId={user?.id ?? 0}
         />
       )}
     </div>
