@@ -271,5 +271,5 @@
 - [x] UI: Auto-filter ignored URLs from Thin Content results with toggle to show/hide ignored
 - [x] UI: Project picker for ignore list scope + "Show/Hide Ignored" toggle in results header
 - [x] Ensure ignored URLs persist across future scans for the same project (stored in DB per project + scanType)
-- [ ] UI: Manage Ignored URLs panel in ProjectDetail (view all ignored URLs, unignore individually)
+- [x] UI: Manage Ignored URLs panel in ProjectDetail (view all ignored URLs per scan type, unignore individually or bulk unignore all)
 - [x] Write tests for ignore list procedures (13 tests)

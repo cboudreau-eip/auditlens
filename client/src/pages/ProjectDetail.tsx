@@ -21,6 +21,127 @@ type Sitemap = {
   updatedAt: string | Date;
 };
 
+import { EyeOff, RotateCcw } from "lucide-react";
+
+/* ── Ignored URLs Panel ── */
+function IgnoredUrlsPanel({ projectId }: { projectId: number }) {
+  const [scanTypeFilter, setScanTypeFilter] = useState<string>("thin_content");
+  const { data: ignoredUrls, isLoading, refetch } = trpc.ignored.list.useQuery(
+    { projectId, scanType: scanTypeFilter },
+    { enabled: !!projectId }
+  );
+  const removeMut = trpc.ignored.remove.useMutation({
+    onSuccess: () => { refetch(); toast.success("URL unignored"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const bulkRemoveMut = trpc.ignored.bulkRemove.useMutation({
+    onSuccess: () => { refetch(); toast.success("URLs unignored"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const SCAN_TYPES = [
+    { value: "thin_content", label: "Thin Content" },
+    { value: "orphan_scan", label: "Orphan Scan" },
+    { value: "bulk_audit", label: "Bulk Audit" },
+    { value: "site_audit", label: "Site Audit" },
+  ];
+
+  return (
+    <div className="mb-8">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-sm font-semibold flex items-center gap-2" style={{ color: "#94A3B8" }}>
+          <EyeOff size={15} style={{ color: "#F97316" }} />
+          Ignored URLs ({ignoredUrls?.length ?? 0})
+        </h2>
+        <div className="flex items-center gap-2">
+          {SCAN_TYPES.map((t) => (
+            <button
+              key={t.value}
+              onClick={() => setScanTypeFilter(t.value)}
+              className="px-3 py-1 rounded-lg text-[11px] font-medium transition-all"
+              style={{
+                background: scanTypeFilter === t.value ? "rgba(249,115,22,0.12)" : "rgba(249,115,22,0.03)",
+                color: scanTypeFilter === t.value ? "#F97316" : "#64748B",
+                border: `1px solid ${scanTypeFilter === t.value ? "rgba(249,115,22,0.25)" : "rgba(249,115,22,0.06)"}`,
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {isLoading && (
+        <div className="flex items-center justify-center py-6">
+          <Loader2 size={16} className="animate-spin" style={{ color: "#F97316" }} />
+        </div>
+      )}
+
+      {!isLoading && (!ignoredUrls || ignoredUrls.length === 0) && (
+        <div
+          className="flex flex-col items-center justify-center py-8 rounded-2xl"
+          style={{ border: "1px dashed rgba(249,115,22,0.12)", background: "rgba(249,115,22,0.02)" }}
+        >
+          <EyeOff size={24} style={{ color: "#1E293B" }} className="mb-2" />
+          <p className="text-xs" style={{ color: "#475569" }}>
+            No ignored URLs for this scan type.
+          </p>
+        </div>
+      )}
+
+      {!isLoading && ignoredUrls && ignoredUrls.length > 0 && (
+        <div>
+          {/* Bulk unignore */}
+          <div className="flex justify-end mb-2">
+            <button
+              onClick={() => {
+                const ids = ignoredUrls.map((u: any) => u.id);
+                bulkRemoveMut.mutate({ ids });
+              }}
+              disabled={bulkRemoveMut.isPending}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+              style={{ background: "rgba(249,115,22,0.08)", color: "#F97316", border: "1px solid rgba(249,115,22,0.15)" }}
+            >
+              <RotateCcw size={12} />
+              Unignore All ({ignoredUrls.length})
+            </button>
+          </div>
+          <div className="space-y-1.5 max-h-[300px] overflow-y-auto rounded-xl p-3" style={{ background: "#111A2E", border: "1px solid rgba(249,115,22,0.08)" }}>
+            {ignoredUrls.map((item: any) => (
+              <div
+                key={item.id}
+                className="group flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:bg-white/[0.02]"
+              >
+                <EyeOff size={12} style={{ color: "#F97316" }} className="flex-shrink-0 opacity-50" />
+                <span className="text-xs truncate flex-1 font-mono" style={{ color: "#94A3B8" }}>
+                  {item.url}
+                </span>
+                {item.reason && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(249,115,22,0.08)", color: "#F97316" }}>
+                    {item.reason}
+                  </span>
+                )}
+                <span className="text-[10px] flex-shrink-0" style={{ color: "#475569" }}>
+                  {new Date(item.createdAt).toLocaleDateString()}
+                </span>
+                <button
+                  onClick={() => removeMut.mutate({ id: item.id })}
+                  disabled={removeMut.isPending}
+                  className="opacity-0 group-hover:opacity-100 flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium transition-all"
+                  style={{ background: "rgba(0,240,255,0.08)", color: "#00F0FF" }}
+                  title="Unignore this URL"
+                >
+                  <RotateCcw size={10} /> Unignore
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
   const projectId = Number(id);
@@ -494,6 +615,9 @@ export default function ProjectDetail() {
               </div>
             )}
           </div>
+
+          {/* Ignored URLs */}
+          <IgnoredUrlsPanel projectId={projectId} />
 
           {/* Add sitemap modal */}
           {showAdd && (
