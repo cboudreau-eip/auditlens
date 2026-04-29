@@ -32,6 +32,7 @@ import {
   EyeOff,
   Eye,
   FolderOpen,
+  MoreVertical,
 } from "lucide-react";
 import { toast } from "sonner";
 import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
@@ -978,20 +979,15 @@ ${pages.map(p => `<tr>
                           <Link2 className="w-3.5 h-3.5" /> Links <span className="text-xs">{sortIcon("links")}</span>
                         </button>
                       </th>
-                      <th className="text-center px-4 py-3 font-medium" style={{ color: "#64748B" }}>
-                        Status
+                      <th className="text-center px-4 py-3 font-medium" style={{ color: "#64748B", minWidth: selectedProjectId ? "100px" : undefined }}>
+                        {selectedProjectId ? "Status / Ignore" : "Status"}
                       </th>
-                      {selectedProjectId && (
-                        <th className="text-center px-4 py-3 font-medium w-16" style={{ color: "#64748B" }}>
-                          Ignore
-                        </th>
-                      )}
                     </tr>
                   </thead>
                   <tbody>
                     {sortedPages.length === 0 && (
                       <tr>
-                        <td colSpan={selectedProjectId ? 9 : 8} className="text-center py-12" style={{ color: "#64748B" }}>
+                        <td colSpan={8} className="text-center py-12" style={{ color: "#64748B" }}>
                           No pages match the current filters
                         </td>
                       </tr>
@@ -1043,43 +1039,43 @@ ${pages.map(p => `<tr>
                               {page.linkCount}
                             </td>
                             <td className="text-center px-4 py-3">
-                              <span
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
-                                style={{ background: cfg.bg, color: cfg.color }}
-                              >
-                                <Icon className="w-3 h-3" />
-                                {cfg.label}
-                              </span>
-                            </td>
-                            {selectedProjectId && (
-                              <td className="text-center px-4 py-3">
-                                {ignoredUrls.has(page.url) ? (
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); handleUnignoreUrl(page.url); }}
-                                    className="p-1.5 rounded-lg transition-colors hover:bg-white/5"
-                                    title="Remove from ignore list"
-                                    style={{ color: "#A78BFA" }}
-                                  >
-                                    <Eye className="w-4 h-4" />
-                                  </button>
-                                ) : (
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); handleIgnoreUrl(page.url); }}
-                                    className="p-1.5 rounded-lg transition-colors hover:bg-white/5"
-                                    title="Add to ignore list"
-                                    style={{ color: "#64748B" }}
-                                  >
-                                    <EyeOff className="w-4 h-4" />
-                                  </button>
+                              <div className="flex items-center justify-center gap-2">
+                                <span
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
+                                  style={{ background: cfg.bg, color: cfg.color }}
+                                >
+                                  <Icon className="w-3 h-3" />
+                                  {cfg.label}
+                                </span>
+                                {selectedProjectId && (
+                                  ignoredUrls.has(page.url) ? (
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); handleUnignoreUrl(page.url); }}
+                                      className="p-1.5 rounded-lg transition-colors hover:bg-white/10"
+                                      title="Remove from ignore list"
+                                      style={{ color: "#A78BFA", background: "rgba(167,139,250,0.1)" }}
+                                    >
+                                      <Eye className="w-4 h-4" />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); handleIgnoreUrl(page.url); }}
+                                      className="p-1.5 rounded-lg transition-colors hover:bg-white/10"
+                                      title="Add to ignore list"
+                                      style={{ color: "#64748B" }}
+                                    >
+                                      <EyeOff className="w-4 h-4" />
+                                    </button>
+                                  )
                                 )}
-                              </td>
-                            )}
+                              </div>
+                            </td>
                           </tr>
 
                           {/* Expanded detail */}
                           {isExpanded && (
                             <tr style={{ borderBottom: "1px solid #1E293B" }}>
-                              <td colSpan={selectedProjectId ? 9 : 8} className="px-6 py-4" style={{ background: "#0F172A" }}>
+                              <td colSpan={8} className="px-6 py-4" style={{ background: "#0F172A" }}>
                                 <div className="grid grid-cols-2 gap-6">
                                   {/* Left: Page info */}
                                   <div>

@@ -273,3 +273,6 @@
 - [x] Ensure ignored URLs persist across future scans for the same project (stored in DB per project + scanType)
 - [x] UI: Manage Ignored URLs panel in ProjectDetail (view all ignored URLs per scan type, unignore individually or bulk unignore all)
 - [x] Write tests for ignore list procedures (13 tests)
+
+## Bug Fixes (Round 5)
+- [x] BUG: Ignore column in Thin Content Scanner is not visible — FIXED: Combined Status and Ignore into a single "Status / Ignore" column so the ignore button (EyeOff icon) appears inline next to the status badge, always visible without horizontal scrolling.
