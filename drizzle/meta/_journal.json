@@ -43,6 +43,13 @@
       "when": 1777045031533,
       "tag": "0005_stale_anthem",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1777469541085,
+      "tag": "0006_puzzling_omega_red",
+      "breakpoints": true
     }
   ]
 }

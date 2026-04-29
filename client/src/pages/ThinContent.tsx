@@ -29,6 +29,9 @@ import {
   ArrowUpDown,
   Settings2,
   Type,
+  EyeOff,
+  Eye,
+  FolderOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import LoadFromProject, { type SelectedSitemap } from "@/components/LoadFromProject";
@@ -120,6 +123,57 @@ export default function ThinContent() {
   const { snapshot, clearSnapshot } = useSnapshot();
   const [isSnapshotView, setIsSnapshotView] = useState(false);
 
+  /* Ignore list state */
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+  const [showIgnored, setShowIgnored] = useState(false);
+  const [localIgnoredUrls, setLocalIgnoredUrls] = useState<Set<string>>(new Set());
+
+  /* Fetch projects for ignore list project picker */
+  const projectsQuery = trpc.project.list.useQuery();
+  const projects = projectsQuery.data ?? [];
+
+  /* Fetch ignored URLs for selected project */
+  const ignoredQuery = trpc.ignored.list.useQuery(
+    { projectId: selectedProjectId!, scanType: "thin_content" },
+    { enabled: !!selectedProjectId }
+  );
+  const ignoredUrls = useMemo(() => {
+    const set = new Set<string>();
+    if (ignoredQuery.data) {
+      for (const item of ignoredQuery.data) set.add(item.url);
+    }
+    // Also include locally-ignored URLs (optimistic)
+    Array.from(localIgnoredUrls).forEach(url => set.add(url));
+    return set;
+  }, [ignoredQuery.data, localIgnoredUrls]);
+
+  /* Ignore mutations */
+  const ignoreMut = trpc.ignored.add.useMutation({
+    onSuccess: () => { ignoredQuery.refetch(); },
+  });
+  const unignoreMut = trpc.ignored.remove.useMutation({
+    onSuccess: () => { ignoredQuery.refetch(); },
+  });
+
+  function handleIgnoreUrl(url: string) {
+    if (!selectedProjectId) {
+      toast.error("Select a project first to use the ignore list");
+      return;
+    }
+    setLocalIgnoredUrls((prev) => { const next = new Set(Array.from(prev)); next.add(url); return next; });
+    ignoreMut.mutate({ projectId: selectedProjectId, url, scanType: "thin_content" });
+    toast.success("URL added to ignore list");
+  }
+
+  function handleUnignoreUrl(url: string) {
+    if (!selectedProjectId || !ignoredQuery.data) return;
+    const row = ignoredQuery.data.find((r) => r.url === url);
+    if (!row) return;
+    setLocalIgnoredUrls((prev) => { const next = new Set(prev); next.delete(url); return next; });
+    unignoreMut.mutate({ id: row.id });
+    toast.success("URL removed from ignore list");
+  }
+
   /* ── Snapshot rehydration ────────────────────────────────────── */
   useEffect(() => {
     if (snapshot && snapshot.scanType === "thin_content") {
@@ -197,6 +251,11 @@ export default function ThinContent() {
     if (!results) return [];
     let pages = [...results.pages];
 
+    // Ignore filter: hide ignored URLs unless showIgnored is true
+    if (selectedProjectId && !showIgnored) {
+      pages = pages.filter((p) => !ignoredUrls.has(p.url));
+    }
+
     // Status filter
     if (filterStatus === "error") {
       pages = pages.filter((p) => !!p.error);
@@ -226,7 +285,7 @@ export default function ThinContent() {
     });
 
     return pages;
-  }, [results, filterStatus, searchQuery, sortField, sortDir]);
+  }, [results, filterStatus, searchQuery, sortField, sortDir, ignoredUrls, showIgnored, selectedProjectId]);
 
   function toggleSort(field: typeof sortField) {
     if (sortField === field) {
@@ -719,6 +778,51 @@ ${pages.map(p => `<tr>
                 </div>
               </div>
 
+              {/* Ignore list project picker + toggle */}
+              <div
+                className="rounded-xl px-5 py-3 mb-4 flex items-center gap-4 flex-wrap"
+                style={{ background: "#131C2E", border: "1px solid #1E293B" }}
+              >
+                <div className="flex items-center gap-2">
+                  <FolderOpen className="w-4 h-4" style={{ color: "#A78BFA" }} />
+                  <span className="text-xs font-medium" style={{ color: "#94A3B8" }}>Ignore List Project:</span>
+                  <select
+                    value={selectedProjectId ?? ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedProjectId(val ? Number(val) : null);
+                      setLocalIgnoredUrls(new Set());
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-sm"
+                    style={{ background: "#0B1120", border: "1px solid #1E293B", color: "#E2E8F0" }}
+                  >
+                    <option value="">Select project...</option>
+                    {projects.map((p: any) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                {selectedProjectId && (
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => setShowIgnored(!showIgnored)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                      style={{
+                        background: showIgnored ? "rgba(167,139,250,0.15)" : "#1E293B",
+                        color: showIgnored ? "#A78BFA" : "#94A3B8",
+                        border: `1px solid ${showIgnored ? "rgba(167,139,250,0.4)" : "#334155"}`,
+                      }}
+                    >
+                      {showIgnored ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      {showIgnored ? "Showing Ignored" : "Hiding Ignored"}
+                    </button>
+                    <span className="text-xs" style={{ color: "#64748B" }}>
+                      {ignoredUrls.size} URL{ignoredUrls.size !== 1 ? "s" : ""} ignored
+                    </span>
+                  </div>
+                )}
+              </div>
+
               {/* Table header with search + export */}
               <div
                 className="rounded-t-xl px-5 py-4 flex items-center justify-between"
@@ -877,12 +981,17 @@ ${pages.map(p => `<tr>
                       <th className="text-center px-4 py-3 font-medium" style={{ color: "#64748B" }}>
                         Status
                       </th>
+                      {selectedProjectId && (
+                        <th className="text-center px-4 py-3 font-medium w-16" style={{ color: "#64748B" }}>
+                          Ignore
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
                     {sortedPages.length === 0 && (
                       <tr>
-                        <td colSpan={8} className="text-center py-12" style={{ color: "#64748B" }}>
+                        <td colSpan={selectedProjectId ? 9 : 8} className="text-center py-12" style={{ color: "#64748B" }}>
                           No pages match the current filters
                         </td>
                       </tr>
@@ -942,12 +1051,35 @@ ${pages.map(p => `<tr>
                                 {cfg.label}
                               </span>
                             </td>
+                            {selectedProjectId && (
+                              <td className="text-center px-4 py-3">
+                                {ignoredUrls.has(page.url) ? (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); handleUnignoreUrl(page.url); }}
+                                    className="p-1.5 rounded-lg transition-colors hover:bg-white/5"
+                                    title="Remove from ignore list"
+                                    style={{ color: "#A78BFA" }}
+                                  >
+                                    <Eye className="w-4 h-4" />
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); handleIgnoreUrl(page.url); }}
+                                    className="p-1.5 rounded-lg transition-colors hover:bg-white/5"
+                                    title="Add to ignore list"
+                                    style={{ color: "#64748B" }}
+                                  >
+                                    <EyeOff className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </td>
+                            )}
                           </tr>
 
                           {/* Expanded detail */}
                           {isExpanded && (
                             <tr style={{ borderBottom: "1px solid #1E293B" }}>
-                              <td colSpan={8} className="px-6 py-4" style={{ background: "#0F172A" }}>
+                              <td colSpan={selectedProjectId ? 9 : 8} className="px-6 py-4" style={{ background: "#0F172A" }}>
                                 <div className="grid grid-cols-2 gap-6">
                                   {/* Left: Page info */}
                                   <div>

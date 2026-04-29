@@ -39,6 +39,11 @@ import {
   listScanSnapshots,
   getScanSnapshot,
   deleteScanSnapshot,
+  addIgnoredUrl,
+  bulkAddIgnoredUrls,
+  listIgnoredUrls,
+  removeIgnoredUrl,
+  bulkRemoveIgnoredUrls,
 } from "./db";
 
 const projectRouter = router({
@@ -668,6 +673,76 @@ export const appRouter = router({
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ input }) => {
         await deleteScanSnapshot(input.id);
+        return { success: true };
+      }),
+  }),
+
+  /* ── Ignored URLs ── */
+  ignored: router({
+    /** Add a URL to the ignore list */
+    add: publicProcedure
+      .input(z.object({
+        projectId: z.number().int().positive(),
+        url: z.string().min(1),
+        scanType: z.enum(["site_audit", "bulk_audit", "orphan_scan", "thin_content", "redirect_check", "duplicate_scan"]).nullable().optional(),
+        reason: z.string().max(500).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const userId = ctx.user?.id ?? 0;
+        const id = await addIgnoredUrl({
+          projectId: input.projectId,
+          userId,
+          url: input.url,
+          scanType: input.scanType ?? null,
+          reason: input.reason ?? null,
+        });
+        return { id };
+      }),
+
+    /** Bulk-add multiple URLs to the ignore list */
+    bulkAdd: publicProcedure
+      .input(z.object({
+        projectId: z.number().int().positive(),
+        urls: z.array(z.string().min(1)).min(1).max(500),
+        scanType: z.enum(["site_audit", "bulk_audit", "orphan_scan", "thin_content", "redirect_check", "duplicate_scan"]).nullable().optional(),
+        reason: z.string().max(500).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const userId = ctx.user?.id ?? 0;
+        const rows = input.urls.map(url => ({
+          projectId: input.projectId,
+          userId,
+          url,
+          scanType: input.scanType ?? null,
+          reason: input.reason ?? null,
+        }));
+        const count = await bulkAddIgnoredUrls(rows);
+        return { count };
+      }),
+
+    /** List all ignored URLs for a project, optionally filtered by scanType */
+    list: publicProcedure
+      .input(z.object({
+        projectId: z.number().int().positive(),
+        scanType: z.string().optional(),
+      }))
+      .query(async ({ input }) => {
+        return await listIgnoredUrls(input.projectId, input.scanType);
+      }),
+
+    /** Remove a single ignored URL by id */
+    remove: publicProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ input }) => {
+        await removeIgnoredUrl(input.id);
+        return { success: true };
+      }),
+
+    /** Bulk-remove ignored URLs by ids */
+    bulkRemove: publicProcedure
+      .input(z.object({ ids: z.array(z.number().int().positive()).min(1) }))
+      .mutation(async ({ input }) => {
+        await bulkRemoveIgnoredUrls(input.ids);
         return { success: true };
       }),
   }),

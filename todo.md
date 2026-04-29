@@ -262,3 +262,14 @@
 
 ## Bug Fixes (Round 4)
 - [x] Fix Save Snapshot still failing: root cause was MySQL TEXT column limit (64 KB) — a 503-page scan produces ~250 KB of JSON; fixed by migrating resultJson column from TEXT to MEDIUMTEXT (16 MB limit)
+
+## Ignore List Feature
+- [x] DB: Add `ignoredUrls` table (id, projectId, userId, url, scanType, reason, createdAt) for persisting ignored URLs per project
+- [x] DB: Push migration for ignoredUrls table
+- [x] Server: tRPC procedures for ignore list (add, remove, list, bulk-add, bulk-remove) scoped to project + scanType
+- [x] UI: Add ignore button (eye-off icon) to each row in Thin Content results table
+- [x] UI: Auto-filter ignored URLs from Thin Content results with toggle to show/hide ignored
+- [x] UI: Project picker for ignore list scope + "Show/Hide Ignored" toggle in results header
+- [x] Ensure ignored URLs persist across future scans for the same project (stored in DB per project + scanType)
+- [ ] UI: Manage Ignored URLs panel in ProjectDetail (view all ignored URLs, unignore individually)
+- [x] Write tests for ignore list procedures (13 tests)

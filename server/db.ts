@@ -382,3 +382,83 @@ export async function deleteProjectScanSnapshots(projectId: number): Promise<voi
   if (!db) return;
   await db.delete(scanSnapshots).where(eq(scanSnapshots.projectId, projectId));
 }
+
+/* ------------------------------------------------------------------ */
+/*  Ignored URLs                                                       */
+/* ------------------------------------------------------------------ */
+
+import { and, isNull, inArray } from "drizzle-orm";
+import { ignoredUrls, type IgnoredUrl, type InsertIgnoredUrl } from "../drizzle/schema";
+
+/** Add a single URL to the ignore list. Returns the new row id. */
+export async function addIgnoredUrl(
+  data: Omit<InsertIgnoredUrl, 'id' | 'createdAt'>
+): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  const result = await db.insert(ignoredUrls).values(data);
+  return (result as any)[0]?.insertId ?? 0;
+}
+
+/** Add multiple URLs to the ignore list at once. Returns the count inserted. */
+export async function bulkAddIgnoredUrls(
+  rows: Omit<InsertIgnoredUrl, 'id' | 'createdAt'>[]
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.insert(ignoredUrls).values(rows);
+  return rows.length;
+}
+
+/** List all ignored URLs for a project, optionally filtered by scanType. */
+export async function listIgnoredUrls(
+  projectId: number,
+  scanType?: string | null
+): Promise<IgnoredUrl[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = [eq(ignoredUrls.projectId, projectId)];
+  if (scanType) {
+    // Return URLs ignored for this specific tool OR for all tools (scanType = null)
+    conditions.push(
+      sql`(${ignoredUrls.scanType} = ${scanType} OR ${ignoredUrls.scanType} IS NULL)`
+    );
+  }
+  return db
+    .select()
+    .from(ignoredUrls)
+    .where(and(...conditions))
+    .orderBy(desc(ignoredUrls.createdAt));
+}
+
+/** Get just the URL strings for quick filtering. */
+export async function getIgnoredUrlSet(
+  projectId: number,
+  scanType?: string | null
+): Promise<Set<string>> {
+  const rows = await listIgnoredUrls(projectId, scanType);
+  return new Set(rows.map(r => r.url));
+}
+
+/** Remove a single ignored URL by id. */
+export async function removeIgnoredUrl(id: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.delete(ignoredUrls).where(eq(ignoredUrls.id, id));
+}
+
+/** Remove multiple ignored URLs by ids. */
+export async function bulkRemoveIgnoredUrls(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await getDb();
+  if (!db) throw new Error('Database not available');
+  await db.delete(ignoredUrls).where(inArray(ignoredUrls.id, ids));
+}
+
+/** Delete all ignored URLs for a project (used when deleting a project). */
+export async function deleteProjectIgnoredUrls(projectId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(ignoredUrls).where(eq(ignoredUrls.projectId, projectId));
+}

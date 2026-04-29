@@ -136,3 +136,32 @@ export const scanSnapshots = mysqlTable("scanSnapshots", {
 
 export type ScanSnapshot = typeof scanSnapshots.$inferSelect;
 export type InsertScanSnapshot = typeof scanSnapshots.$inferInsert;
+
+/* ------------------------------------------------------------------ */
+/*  Ignored URLs — per-project ignore list for scan tools              */
+/* ------------------------------------------------------------------ */
+
+export const ignoredUrls = mysqlTable("ignoredUrls", {
+  id: int("id").autoincrement().primaryKey(),
+  /** The project this ignore rule belongs to */
+  projectId: int("projectId").notNull(),
+  /** User who ignored the URL */
+  userId: int("userId").notNull(),
+  /** The URL to ignore */
+  url: text("url").notNull(),
+  /** Which scan tool this ignore applies to (null = all tools) */
+  scanType: mysqlEnum("scanType", [
+    "site_audit",
+    "bulk_audit",
+    "orphan_scan",
+    "thin_content",
+    "redirect_check",
+    "duplicate_scan",
+  ]),
+  /** Optional reason for ignoring */
+  reason: varchar("reason", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type IgnoredUrl = typeof ignoredUrls.$inferSelect;
+export type InsertIgnoredUrl = typeof ignoredUrls.$inferInsert;
