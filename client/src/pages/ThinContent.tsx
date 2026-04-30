@@ -191,12 +191,12 @@ export default function ThinContent() {
 
   /* ── tRPC mutations ─────────────────────────────────────────────── */
   const scanMut = trpc.thinContent.scan.useMutation({
-    onSuccess: (data: unknown) => { setScanError(null); setResults(data as ThinContentSummary); },
+    onSuccess: (data: unknown) => { setScanError(null); setResults(data as ThinContentSummary); setFilterStatus("thin"); },
     onError: (e: { message: string }) => { setScanError(e.message); toast.error(`Scan failed: ${e.message}`); },
   });
 
   const scanSitemapMut = trpc.thinContent.scanSitemap.useMutation({
-    onSuccess: (data: unknown) => { setScanError(null); setResults(data as ThinContentSummary); },
+    onSuccess: (data: unknown) => { setScanError(null); setResults(data as ThinContentSummary); setFilterStatus("thin"); },
     onError: (e: { message: string }) => { setScanError(e.message); toast.error(`Scan failed: ${e.message}`); },
   });
 
@@ -215,7 +215,7 @@ export default function ThinContent() {
     setResults(null);
     setScanError(null);
     setExpandedRows(new Set());
-    setFilterStatus("all");
+    setFilterStatus("all"); // will be set to "thin" on success
     setSearchQuery("");
 
     if (inputMode === "sitemap") {

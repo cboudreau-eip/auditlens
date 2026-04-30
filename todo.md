@@ -276,3 +276,6 @@
 
 ## Bug Fixes (Round 5)
 - [x] BUG: Ignore column in Thin Content Scanner is not visible — FIXED: Combined Status and Ignore into a single "Status / Ignore" column so the ignore button (EyeOff icon) appears inline next to the status badge, always visible without horizontal scrolling.
+
+## Bug Fixes (Round 6)
+- [x] BUG: Thin Content Scanner shows pages outside the configured word count threshold range — FIXED: After a scan completes, the filter now defaults to showing only "Thin" pages. Users can click the Thin stat card to toggle the filter off and see all pages.
