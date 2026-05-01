@@ -279,3 +279,6 @@
 
 ## Bug Fixes (Round 6)
 - [x] BUG: Thin Content Scanner shows pages outside the configured word count threshold range — FIXED: After a scan completes, the filter now defaults to showing only "Thin" pages. Users can click the Thin stat card to toggle the filter off and see all pages.
+
+## Feature (Round 7)
+- [x] Add audit type dropdown to Bulk Audit page next to Start Audit button — DONE: 6 options (Full Audit, Metadata Only, Content Only, Links Only, Images Only, Technical Only) — filters checks server-side via AuditType enum threaded through seoAnalyzer → bulkAudit → bulkAuditJobs → tRPC procedure

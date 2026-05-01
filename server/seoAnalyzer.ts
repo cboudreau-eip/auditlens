@@ -14,6 +14,37 @@ import axios from "axios";
 
 export type CheckStatus = "pass" | "warning" | "fail";
 
+/**
+ * Audit type presets — each maps to a set of allowed check categories.
+ * "full" runs all checks.
+ */
+export type AuditType =
+  | "full"
+  | "metadata"
+  | "content"
+  | "links"
+  | "images"
+  | "technical";
+
+export const AUDIT_TYPE_LABELS: Record<AuditType, string> = {
+  full: "Full Audit",
+  metadata: "Metadata Only",
+  content: "Content Only",
+  links: "Links Only",
+  images: "Images Only",
+  technical: "Technical Only",
+};
+
+/** Categories included for each audit type preset */
+const AUDIT_TYPE_CATEGORIES: Record<AuditType, string[] | null> = {
+  full: null, // null = all categories
+  metadata: ["Meta Tags"],
+  content: ["Content", "Headings", "Keywords", "Social"],
+  links: ["Links"],
+  images: ["Images"],
+  technical: ["Technical", "Security", "Mobile", "Performance", "Structured Data", "International"],
+};
+
 export interface CheckResult {
   id: string;
   category: string;
@@ -152,7 +183,7 @@ function analyzeReadability(text: string): {
   return { avgSentenceLength, avgWordLength, longSentences, totalSentences, score, level };
 }
 
-export async function analyzePage(url: string): Promise<AuditResult> {
+export async function analyzePage(url: string, auditType: AuditType = "full"): Promise<AuditResult> {
   // Fetch the page
   let response;
   try {
@@ -1524,23 +1555,30 @@ export async function analyzePage(url: string): Promise<AuditResult> {
   });
 
   // =============================================
+  // FILTER CHECKS BY AUDIT TYPE
+  // =============================================
+  const allowedCategories = AUDIT_TYPE_CATEGORIES[auditType];
+  const filteredChecks = allowedCategories
+    ? checks.filter((c) => allowedCategories.includes(c.category))
+    : checks;
+
+  // =============================================
   // CALCULATE OVERALL SCORE
   // =============================================
-  const totalScore = checks.reduce((sum, c) => sum + c.score, 0);
-  const overallScore = Math.round(totalScore / checks.length);
-  const passed = checks.filter((c) => c.status === "pass").length;
-  const warnings = checks.filter((c) => c.status === "warning").length;
-  const failed = checks.filter((c) => c.status === "fail").length;
-
+  const totalScore = filteredChecks.reduce((sum, c) => sum + c.score, 0);
+  const overallScore = filteredChecks.length > 0 ? Math.round(totalScore / filteredChecks.length) : 0;
+  const passed = filteredChecks.filter((c) => c.status === "pass").length;
+  const warnings = filteredChecks.filter((c) => c.status === "warning").length;
+  const failed = filteredChecks.filter((c) => c.status === "fail").length;
   return {
     url,
     fetchedAt: new Date().toISOString(),
     overallScore,
     grade: getGrade(overallScore),
-    totalChecks: checks.length,
+    totalChecks: filteredChecks.length,
     passed,
     warnings,
     failed,
-    checks,
+    checks: filteredChecks,
   };
 }

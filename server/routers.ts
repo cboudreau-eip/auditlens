@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { analyzePage } from "./seoAnalyzer";
+import { analyzePage, AuditType } from "./seoAnalyzer";
 import { parseSitemap, parseUrlList, runBulkAudit } from "./bulkAudit";
 import { startBulkAuditJob, getBulkAuditJob } from "./bulkAuditJobs";
 import { analyzeRobotsTxt, testUrl, parseRobotsTxt } from "./robotsAnalyzer";
@@ -276,10 +276,11 @@ export const appRouter = router({
         z.object({
           urls: z.array(z.string().url()).min(1).max(600),
           concurrency: z.number().min(1).max(5).default(3),
+          auditType: z.enum(["full", "metadata", "content", "links", "images", "technical"]).default("full"),
         })
       )
       .mutation(({ input }) => {
-        const jobId = startBulkAuditJob(input.urls, input.concurrency);
+        const jobId = startBulkAuditJob(input.urls, input.concurrency, input.auditType as AuditType);
         return { jobId, totalPages: input.urls.length };
       }),
 

@@ -46,6 +46,16 @@ type InputMode = "sitemap" | "urllist";
 type SortField = "url" | "overallScore" | "passed" | "warnings" | "failed";
 type SortDir = "asc" | "desc";
 type FilterGrade = "all" | "A+" | "A" | "B" | "C" | "D" | "F";
+type AuditType = "full" | "metadata" | "content" | "links" | "images" | "technical";
+
+const AUDIT_TYPE_OPTIONS: { value: AuditType; label: string; description: string }[] = [
+  { value: "full", label: "Full Audit", description: "All 24 SEO checks" },
+  { value: "metadata", label: "Metadata Only", description: "Title, description, canonical, robots" },
+  { value: "content", label: "Content Only", description: "Word count, headings, keywords, readability" },
+  { value: "links", label: "Links Only", description: "Internal links & broken links" },
+  { value: "images", label: "Images Only", description: "Alt text & image file sizes" },
+  { value: "technical", label: "Technical Only", description: "HTTPS, mobile, schema, performance" },
+];
 
 /**
  * Issue filter presets — each maps to one or more check names from seoAnalyzer.
@@ -141,6 +151,8 @@ export default function BulkAudit() {
   const [minFailed, setMinFailed] = useState<number>(0);
   // ERR-only filter — show only pages that failed to fetch
   const [onlyErr, setOnlyErr] = useState(false);
+  // Audit type selection
+  const [auditType, setAuditType] = useState<AuditType>("full");
 
   // Save snapshot dialog
   const [showSaveToProject, setShowSaveToProject] = useState(false);
@@ -211,6 +223,7 @@ export default function BulkAudit() {
       const { jobId: newJobId } = await startJobMutation.mutateAsync({
         urls: parsedUrls,
         concurrency: 3,
+        auditType,
       });
       setJobId(newJobId);
 
@@ -852,7 +865,7 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
                 Review the URLs below, then start the audit.
               </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <button
                 onClick={handleReset}
                 className="px-4 py-2 rounded-lg text-sm font-medium"
@@ -864,6 +877,45 @@ ${isFiltered ? `<div class="filter-notice">&#9888; This report reflects active f
               >
                 Back
               </button>
+              {/* Audit Type Dropdown */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium"
+                    style={{
+                      background: "#131B2E",
+                      color: "#94A3B8",
+                      border: "1px solid rgba(0,240,255,0.2)",
+                    }}
+                  >
+                    <SlidersHorizontal size={14} style={{ color: "#00F0FF" }} />
+                    {AUDIT_TYPE_OPTIONS.find((o) => o.value === auditType)?.label ?? "Full Audit"}
+                    <ChevronDown size={14} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-64"
+                  style={{ background: "#131B2E", border: "1px solid rgba(0,240,255,0.15)" }}
+                >
+                  <DropdownMenuLabel style={{ color: "#64748B" }}>Audit Type</DropdownMenuLabel>
+                  <DropdownMenuSeparator style={{ background: "rgba(255,255,255,0.06)" }} />
+                  {AUDIT_TYPE_OPTIONS.map((opt) => (
+                    <DropdownMenuItem
+                      key={opt.value}
+                      onClick={() => setAuditType(opt.value)}
+                      className="flex flex-col items-start gap-0.5 cursor-pointer"
+                      style={{
+                        color: auditType === opt.value ? "#00F0FF" : "#94A3B8",
+                        background: auditType === opt.value ? "rgba(0,240,255,0.06)" : "transparent",
+                      }}
+                    >
+                      <span className="font-medium text-sm">{opt.label}</span>
+                      <span className="text-xs" style={{ color: "#475569" }}>{opt.description}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
               <button
                 onClick={handleRunAudit}
                 className="flex items-center gap-2 px-6 py-2 rounded-lg text-sm font-semibold"

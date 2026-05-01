@@ -5,7 +5,7 @@
  */
 import axios from "axios";
 import * as cheerio from "cheerio";
-import { analyzePage, AuditResult } from "./seoAnalyzer";
+import { analyzePage, AuditResult, AuditType } from "./seoAnalyzer";
 
 export interface BulkPageResult {
   url: string;
@@ -159,7 +159,8 @@ function condensResult(result: AuditResult): BulkPageResult {
 export async function runBulkAudit(
   urls: string[],
   concurrency: number = 3,
-  onProgress?: (completed: number, total: number, latest: BulkPageResult) => void
+  onProgress?: (completed: number, total: number, latest: BulkPageResult) => void,
+  auditType: AuditType = "full"
 ): Promise<BulkAuditSummary> {
   const startedAt = new Date().toISOString();
   const pages: BulkPageResult[] = [];
@@ -172,7 +173,7 @@ export async function runBulkAudit(
     const results = await Promise.allSettled(
       batch.map(async (url) => {
         try {
-          const result = await analyzePage(url);
+          const result = await analyzePage(url, auditType);
           return condensResult(result);
         } catch (err: any) {
           return {

@@ -4,6 +4,7 @@
  * Each job has a unique ID, progress counter, and result accumulator.
  */
 import { BulkAuditSummary, BulkPageResult, runBulkAudit } from "./bulkAudit";
+import { AuditType } from "./seoAnalyzer";
 import { createAuditRecord } from "./db";
 
 export interface BulkAuditJob {
@@ -33,7 +34,7 @@ function generateJobId(): string {
  * Start a new bulk audit job. Returns the job ID immediately.
  * The audit runs in the background and updates the job store as pages complete.
  */
-export function startBulkAuditJob(urls: string[], concurrency: number = 3): string {
+export function startBulkAuditJob(urls: string[], concurrency: number = 3, auditType: AuditType = "full"): string {
   const jobId = generateJobId();
 
   const job: BulkAuditJob = {
@@ -51,7 +52,7 @@ export function startBulkAuditJob(urls: string[], concurrency: number = 3): stri
     // Update progress on each page completion
     job.completedPages = completed;
     job.latestPage = latest;
-  })
+  }, auditType)
     .then(async (result) => {
       job.status = "completed";
       job.result = result;
