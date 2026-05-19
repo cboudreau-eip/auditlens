@@ -43,7 +43,7 @@ function IgnoredUrlsPanel({ projectId }: { projectId: number }) {
     { value: "thin_content", label: "Thin Content" },
     { value: "orphan_scan", label: "Orphan Scan" },
     { value: "bulk_audit", label: "Bulk Audit" },
-    { value: "site_audit", label: "Site Audit" },
+    { value: "site_audit", label: "Page Audit" },
   ];
 
   return (
@@ -234,7 +234,7 @@ export default function ProjectDetail() {
   const [deletingSnapshotId, setDeletingSnapshotId] = useState<number | null>(null);
 
   const SCAN_TYPE_LABELS: Record<string, { label: string; icon: any; color: string }> = {
-    site_audit:    { label: "Site Audit",    icon: Gauge,       color: "#00F0FF" },
+    site_audit:    { label: "Page Audit",    icon: Gauge,       color: "#00F0FF" },
     bulk_audit:    { label: "Bulk Audit",    icon: Layers,      color: "#34D399" },
     orphan_scan:   { label: "Orphan Scan",   icon: Unlink,      color: "#FBBF24" },
     thin_content:  { label: "Thin Content",  icon: AlignLeft,   color: "#A78BFA" },

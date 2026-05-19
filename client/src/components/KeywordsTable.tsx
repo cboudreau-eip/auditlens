@@ -23,7 +23,7 @@ interface RecentActivityProps {
 }
 
 const toolConfig: Record<string, { label: string; color: string; bg: string; icon: typeof Search; link: string }> = {
-  site_audit: { label: 'Site Audit', color: '#00E5FF', bg: 'rgba(0, 229, 255, 0.15)', icon: Search, link: '/site-audit' },
+  site_audit: { label: 'Page Audit', color: '#00E5FF', bg: 'rgba(0, 229, 255, 0.15)', icon: Search, link: '/site-audit' },
   bulk_audit: { label: 'Bulk Audit', color: '#E879F9', bg: 'rgba(232, 121, 249, 0.15)', icon: ExternalLink, link: '/bulk-audit' },
   orphan_scan: { label: 'Orphan Scan', color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.15)', icon: Unlink, link: '/orphan-pages' },
   redirect_check: { label: 'Redirect Check', color: '#34D399', bg: 'rgba(52, 211, 153, 0.15)', icon: ArrowRight, link: '/redirects' },

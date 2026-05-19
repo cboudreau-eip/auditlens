@@ -415,7 +415,7 @@ export default function SiteAudit() {
 
           {/* URL Input Section */}
           <div className="card-dark p-6 mb-6">
-            <h2 className="text-lg font-bold text-white mb-1">On-Page SEO Audit</h2>
+            <h2 className="text-lg font-bold text-white mb-1">Page Audit</h2>
             <p className="text-sm mb-5" style={{ color: "#64748B" }}>
               Enter a URL to analyze its on-page SEO health. We check metadata, schema, headings, images, content
               quality, and more.

@@ -40,7 +40,7 @@ const navItems = [
     active: ["#2DD4BF", "#4ADE80"], dimmed: ["#115E59", "#166534"] },
   { icon: Key, label: "Keywords", path: "/keywords",
     active: ["#FCD34D", "#F97316"], dimmed: ["#A16207", "#9A3412"] },
-  { icon: Search, label: "Site Audit", path: "/site-audit",
+  { icon: Search, label: "Page Audit", path: "/site-audit",
     active: ["#34D399", "#22D3EE"], dimmed: ["#166534", "#155E75"] },
   { icon: Layers, label: "Bulk Audit", path: "/bulk-audit",
     active: ["#A5B4FC", "#D946EF"], dimmed: ["#4338CA", "#86198F"] },
