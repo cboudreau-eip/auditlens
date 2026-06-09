@@ -31,7 +31,7 @@ export default function Home() {
   const recentAudits = stats?.recentAudits ?? [];
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--sw-void)' }}>
+    <div className="min-h-screen">
       {/* Sidebar */}
       <Sidebar />
 

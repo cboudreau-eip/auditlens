@@ -82,11 +82,11 @@
   --radius: 0.5rem;
 
   /* ── Core semantic tokens mapped to Star Wars palette ── */
-  --background: #04060D;
+  --background: transparent;
   --foreground: #D0D8EE;
-  --card: #0A0F1E;
+  --card: rgba(4, 6, 13, 0.75);
   --card-foreground: #D0D8EE;
-  --popover: #0D1528;
+  --popover: rgba(13, 21, 40, 0.92);
   --popover-foreground: #D0D8EE;
   --primary: #00D4FF;
   --primary-foreground: #04060D;
@@ -106,7 +106,7 @@
   --chart-3: #39FF14;
   --chart-4: #00FFC8;
   --chart-5: #FF3B3B;
-  --sidebar: #04060D;
+  --sidebar: rgba(4, 6, 13, 0.85);
   --sidebar-foreground: #8B9CC8;
   --sidebar-primary: #00D4FF;
   --sidebar-primary-foreground: #04060D;
