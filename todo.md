@@ -282,3 +282,16 @@
 
 ## Feature (Round 7)
 - [x] Add audit type dropdown to Bulk Audit page next to Start Audit button — DONE: 6 options (Full Audit, Metadata Only, Content Only, Links Only, Images Only, Technical Only) — filters checks server-side via AuditType enum threaded through seoAnalyzer → bulkAudit → bulkAuditJobs → tRPC procedure
+
+## Bug Fixes (Round 8)
+- [ ] BUG: Sitemap feature not working — cannot add or update sitemaps in Projects
+
+## Feature (Round 9) — Star Wars Theme
+- [x] Update global CSS variables to Star Wars color palette (deep space black, lightsaber yellow, cyan blue, Sith red)
+- [x] Add Orbitron + Share Tech Mono fonts via Google Fonts CDN for headings and data readouts
+- [x] Add star-field background texture (radial gradient stars with cyan/yellow tints) to body
+- [x] Restyle Sidebar with AUDITLENS brand, targeting computer nav items, lightsaber active indicator
+- [x] Restyle TopBar with targeting computer search bar and holographic user display
+- [x] Restyle cards, buttons, badges, and table rows with lightsaber glow effects
+- [x] Update HealthGauge to targeting computer readout style with abbreviated large numbers (10.8k)
+- [x] Restyle StatCards, RankingsChart, KeywordsTable (Mission Log), FloatingActionButton with Star Wars aesthetic

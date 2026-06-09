@@ -31,7 +31,7 @@ export default function Home() {
   const recentAudits = stats?.recentAudits ?? [];
 
   return (
-    <div className="min-h-screen" style={{ background: '#0B1120' }}>
+    <div className="min-h-screen" style={{ background: 'var(--sw-void)' }}>
       {/* Sidebar */}
       <Sidebar />
 
@@ -59,6 +59,7 @@ export default function Home() {
               loading={isLoading}
             />
           </div>
+          {/* Note: StatCards renders 3 separate <div> children that slot into cols 2-4 of the 4-col grid */}
 
           {/* Row 2: Score Timeline */}
           <div className="mb-5">

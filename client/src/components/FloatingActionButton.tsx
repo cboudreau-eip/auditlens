@@ -1,20 +1,30 @@
 /**
- * NeonSEO Floating Action Button
- * Design: Cyan circle with "+" icon, bottom-right corner
+ * AuditLens Floating Action Button — Star Wars Lightsaber Edition
  */
 import { Plus } from "lucide-react";
 
 export default function FloatingActionButton() {
   return (
     <button
-      className="fixed bottom-8 right-8 w-14 h-14 rounded-full flex items-center justify-center transition-all hover:scale-105 z-50"
+      className="fixed bottom-8 right-8 w-12 h-12 rounded-full flex items-center justify-center z-50 transition-all duration-200"
       style={{
-        background: 'linear-gradient(135deg, #00E5FF 0%, #06B6D4 100%)',
-        boxShadow: '0 4px 20px rgba(0, 229, 255, 0.4), 0 0 40px rgba(0, 229, 255, 0.15)',
-        color: '#0B1120',
+        background: "linear-gradient(135deg, rgba(0,212,255,0.2) 0%, rgba(0,255,200,0.15) 100%)",
+        border: "1px solid rgba(0, 212, 255, 0.5)",
+        boxShadow: "0 0 16px rgba(0, 212, 255, 0.5), 0 0 40px rgba(0, 212, 255, 0.2), inset 0 0 12px rgba(0, 212, 255, 0.1)",
+        color: "#00D4FF",
+      }}
+      onMouseEnter={(e) => {
+        (e.currentTarget as HTMLElement).style.boxShadow =
+          "0 0 24px rgba(0, 212, 255, 0.8), 0 0 60px rgba(0, 212, 255, 0.3), inset 0 0 16px rgba(0, 212, 255, 0.15)";
+        (e.currentTarget as HTMLElement).style.transform = "scale(1.08)";
+      }}
+      onMouseLeave={(e) => {
+        (e.currentTarget as HTMLElement).style.boxShadow =
+          "0 0 16px rgba(0, 212, 255, 0.5), 0 0 40px rgba(0, 212, 255, 0.2), inset 0 0 12px rgba(0, 212, 255, 0.1)";
+        (e.currentTarget as HTMLElement).style.transform = "scale(1)";
       }}
     >
-      <Plus size={24} strokeWidth={2.5} />
+      <Plus size={20} strokeWidth={2} style={{ filter: "drop-shadow(0 0 4px rgba(0,212,255,0.8))" }} />
     </button>
   );
 }

@@ -1,10 +1,7 @@
 /**
- * AuditLens Sidebar
- * Design: Dark navy sidebar with neon cyan active indicator
- * Fixed left, ~220px wide — gradient-colored icons
- * Active icons: full-brightness gradient + subtle glow
- * Inactive icons: desaturated/dimmed gradient
- * Uses wouter for client-side navigation
+ * AuditLens Sidebar — Star Wars Edition
+ * Design: Deep space black, Orbitron brand, lightsaber cyan active indicator,
+ *         holographic glow on active items, targeting-computer feel
  */
 import React from "react";
 import type { LucideIcon } from "lucide-react";
@@ -28,89 +25,65 @@ import {
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 
-/**
- * Each nav item has two gradient sets:
- *   active  — vivid, saturated colors
- *   dimmed  — muted, lower-opacity versions for inactive state
- */
 const navItems = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/",
-    active: ["#00E5FF", "#A855F7"], dimmed: ["#0891A2", "#5B21B6"] },
-  { icon: FolderOpen, label: "Projects", path: "/projects",
-    active: ["#2DD4BF", "#4ADE80"], dimmed: ["#115E59", "#166534"] },
-  { icon: Key, label: "Keywords", path: "/keywords",
-    active: ["#FCD34D", "#F97316"], dimmed: ["#A16207", "#9A3412"] },
-  { icon: Search, label: "Page Audit", path: "/site-audit",
-    active: ["#34D399", "#22D3EE"], dimmed: ["#166534", "#155E75"] },
-  { icon: Layers, label: "Bulk Audit", path: "/bulk-audit",
-    active: ["#A5B4FC", "#D946EF"], dimmed: ["#4338CA", "#86198F"] },
-  { icon: FileText, label: "Robots.txt", path: "/robots-txt",
-    active: ["#F472B6", "#FB923C"], dimmed: ["#9D174D", "#9A3412"] },
-  { icon: Link2, label: "Redirects", path: "/redirects",
-    active: ["#38BDF8", "#818CF8"], dimmed: ["#075985", "#4338CA"] },
-  { icon: Unlink, label: "Orphan Pages", path: "/orphan-pages",
-    active: ["#FB7185", "#FF4D6A"], dimmed: ["#9F1239", "#881337"] },
-  { icon: Copy, label: "Duplicates", path: "/duplicates",
-    active: ["#C084FC", "#F472B6"], dimmed: ["#6B21A8", "#9D174D"] },
-  { icon: AlignLeft, label: "Thin Content", path: "/thin-content",
-    active: ["#FACC15", "#A3E635"], dimmed: ["#854D0E", "#3F6212"] },
-  { icon: Gauge, label: "PageSpeed", path: "/page-speed",
-    active: ["#06B6D4", "#22D3EE"], dimmed: ["#155E75", "#0E7490"] },
-  { icon: Users, label: "Competitors", path: "/competitors",
-    active: ["#60A5FA", "#3B82F6"], dimmed: ["#1E40AF", "#1D4ED8"] },
-  { icon: BarChart3, label: "Reports", path: "/reports",
-    active: ["#FBBF24", "#EF4444"], dimmed: ["#92400E", "#991B1B"] },
+  { icon: LayoutDashboard, label: "Dashboard",   path: "/",
+    active: ["#00D4FF", "#00FFC8"], dimmed: ["#1E3A5F", "#1A4A3A"] },
+  { icon: FolderOpen,      label: "Projects",    path: "/projects",
+    active: ["#FFE81F", "#00D4FF"], dimmed: ["#4A3E00", "#1E3A5F"] },
+  { icon: Key,             label: "Keywords",    path: "/keywords",
+    active: ["#FFE81F", "#FF9500"], dimmed: ["#4A3E00", "#4A2500"] },
+  { icon: Search,          label: "Page Audit",  path: "/site-audit",
+    active: ["#00D4FF", "#00FFC8"], dimmed: ["#1E3A5F", "#1A4A3A"] },
+  { icon: Layers,          label: "Bulk Audit",  path: "/bulk-audit",
+    active: ["#A78BFA", "#00D4FF"], dimmed: ["#3B2A6B", "#1E3A5F"] },
+  { icon: FileText,        label: "Robots.txt",  path: "/robots-txt",
+    active: ["#FFE81F", "#FF3B3B"], dimmed: ["#4A3E00", "#4A1010"] },
+  { icon: Link2,           label: "Redirects",   path: "/redirects",
+    active: ["#00D4FF", "#A78BFA"], dimmed: ["#1E3A5F", "#3B2A6B"] },
+  { icon: Unlink,          label: "Orphan Pages",path: "/orphan-pages",
+    active: ["#FF3B3B", "#FF6B6B"], dimmed: ["#4A1010", "#3A1818"] },
+  { icon: Copy,            label: "Duplicates",  path: "/duplicates",
+    active: ["#A78BFA", "#FF3B3B"], dimmed: ["#3B2A6B", "#4A1010"] },
+  { icon: AlignLeft,       label: "Thin Content",path: "/thin-content",
+    active: ["#FFE81F", "#39FF14"], dimmed: ["#4A3E00", "#1A4A10"] },
+  { icon: Gauge,           label: "PageSpeed",   path: "/page-speed",
+    active: ["#00D4FF", "#00FFC8"], dimmed: ["#1E3A5F", "#1A4A3A"] },
+  { icon: Users,           label: "Competitors", path: "/competitors",
+    active: ["#60A5FA", "#3B82F6"], dimmed: ["#1E3A5F", "#1E3A5F"] },
+  { icon: BarChart3,       label: "Reports",     path: "/reports",
+    active: ["#FFE81F", "#FF3B3B"], dimmed: ["#4A3E00", "#4A1010"] },
 ];
 
 const bottomItems = [
-  { icon: HelpCircle, label: "Help", active: ["#CBD5E1", "#E2E8F0"], dimmed: ["#475569", "#64748B"] },
-  { icon: LogOut, label: "Logout", active: ["#CBD5E1", "#E2E8F0"], dimmed: ["#475569", "#64748B"] },
+  { icon: HelpCircle, label: "Help",   active: ["#8B9CC8", "#B0BDD8"], dimmed: ["#2A3A5A", "#2A3A5A"] },
+  { icon: LogOut,     label: "Logout", active: ["#8B9CC8", "#B0BDD8"], dimmed: ["#2A3A5A", "#2A3A5A"] },
 ];
 
-/** Unique gradient ID per icon — separate IDs for active vs inactive to avoid flicker */
 function gradientId(label: string, isActive: boolean) {
   const base = label.toLowerCase().replace(/[\s.]/g, "-");
-  return isActive ? `icon-grad-${base}-active` : `icon-grad-${base}`;
+  return isActive ? `sw-icon-${base}-active` : `sw-icon-${base}`;
 }
 
-/**
- * Renders a Lucide icon with an SVG gradient stroke.
- * Active state: full-brightness gradient + drop-shadow glow
- * Inactive state: dimmed gradient + reduced opacity
- */
 function GradientIcon({
-  Icon,
-  label,
-  active,
-  dimmed,
-  size = 18,
-  strokeWidth = 1.8,
-  isActive = false,
+  Icon, label, active, dimmed, size = 17, strokeWidth = 1.8, isActive = false,
 }: {
-  Icon: LucideIcon;
-  label: string;
-  active: [string, string];
-  dimmed: [string, string];
-  size?: number;
-  strokeWidth?: number;
-  isActive?: boolean;
+  Icon: LucideIcon; label: string; active: [string, string]; dimmed: [string, string];
+  size?: number; strokeWidth?: number; isActive?: boolean;
 }) {
   const id = gradientId(label, isActive);
   const colors = isActive ? active : dimmed;
 
   return (
     <span
-      className="relative inline-flex items-center justify-center transition-all duration-200"
+      className="relative inline-flex items-center justify-center transition-all duration-300"
       style={{
-        width: size,
-        height: size,
+        width: size, height: size,
         filter: isActive
-          ? `drop-shadow(0 0 4px ${active[0]}66) drop-shadow(0 0 8px ${active[1]}33)`
+          ? `drop-shadow(0 0 5px ${active[0]}99) drop-shadow(0 0 12px ${active[0]}44)`
           : "none",
-        opacity: isActive ? 1 : 0.7,
+        opacity: isActive ? 1 : 0.55,
       }}
     >
-      {/* Hidden SVG to define the gradient */}
       <svg width={0} height={0} className="absolute">
         <defs>
           <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -119,11 +92,7 @@ function GradientIcon({
           </linearGradient>
         </defs>
       </svg>
-      <Icon
-        size={size}
-        strokeWidth={isActive ? 2.2 : strokeWidth}
-        style={{ stroke: `url(#${id})` }}
-      />
+      <Icon size={size} strokeWidth={isActive ? 2.2 : strokeWidth} style={{ stroke: `url(#${id})` }} />
     </span>
   );
 }
@@ -134,42 +103,70 @@ export default function Sidebar() {
   return (
     <aside
       className="fixed left-0 top-0 bottom-0 w-[220px] flex flex-col z-50"
-      style={{ background: "#0B1120" }}
+      style={{
+        background: "linear-gradient(180deg, #04060D 0%, #070B14 50%, #04060D 100%)",
+        borderRight: "1px solid rgba(0, 212, 255, 0.1)",
+        boxShadow: "4px 0 30px rgba(0, 0, 0, 0.6), inset -1px 0 0 rgba(0, 212, 255, 0.05)",
+      }}
     >
+      {/* Subtle targeting grid overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-[0.03]"
+        style={{
+          backgroundImage: `
+            linear-gradient(rgba(0, 212, 255, 1) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(0, 212, 255, 1) 1px, transparent 1px)
+          `,
+          backgroundSize: "30px 30px",
+        }}
+      />
+
       {/* Brand */}
-      <div className="px-6 pt-6 pb-8">
+      <div className="relative px-5 pt-6 pb-7">
         <Link href="/">
-          <h1
-            className="text-xl font-extrabold tracking-tight cursor-pointer"
-            style={{ color: "#00E5FF" }}
-          >
-            <span className="neon-text-cyan">AuditLens</span>
-          </h1>
+          <div className="cursor-pointer">
+            <h1
+              className="text-lg font-black tracking-widest cursor-pointer"
+              style={{
+                fontFamily: "'Orbitron', ui-sans-serif",
+                color: "#00D4FF",
+                textShadow: "0 0 12px rgba(0, 212, 255, 0.7), 0 0 30px rgba(0, 212, 255, 0.3)",
+                letterSpacing: "0.15em",
+              }}
+            >
+              AUDITLENS
+            </h1>
+            <div className="flex items-center gap-2 mt-1">
+              {/* Lightsaber divider line */}
+              <div
+                className="flex-1 h-px"
+                style={{
+                  background: "linear-gradient(to right, rgba(0, 212, 255, 0.6), rgba(0, 212, 255, 0.1), transparent)",
+                  boxShadow: "0 0 4px rgba(0, 212, 255, 0.4)",
+                }}
+              />
+            </div>
+            <p
+              className="text-[9px] font-semibold tracking-[0.25em] uppercase mt-1.5"
+              style={{
+                fontFamily: "'Share Tech Mono', ui-monospace",
+                color: "rgba(0, 212, 255, 0.45)",
+              }}
+            >
+              SEO INTEL SYSTEM
+            </p>
+          </div>
         </Link>
-        <p
-          className="text-[10px] font-semibold tracking-[0.2em] uppercase mt-0.5"
-          style={{ color: "#64748B" }}
-        >
-          SEO Health Platform
-        </p>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3">
-        <ul className="space-y-1">
+      <nav className="relative flex-1 px-3 overflow-y-auto">
+        <ul className="space-y-0.5">
           {navItems.map((item) => {
             const isActive = location === item.path;
             const isPlaceholder = ![
-              "/",
-              "/site-audit",
-              "/bulk-audit",
-              "/robots-txt",
-              "/redirects",
-              "/orphan-pages",
-              "/duplicates",
-              "/thin-content",
-              "/page-speed",
-              "/projects",
+              "/", "/site-audit", "/bulk-audit", "/robots-txt", "/redirects",
+              "/orphan-pages", "/duplicates", "/thin-content", "/page-speed", "/projects",
             ].includes(item.path);
 
             const inner = (
@@ -181,57 +178,82 @@ export default function Sidebar() {
                   dimmed={item.dimmed as [string, string]}
                   isActive={isActive}
                 />
-                <span>{item.label}</span>
+                <span
+                  className="text-[12.5px] font-medium tracking-wide"
+                  style={{
+                    fontFamily: isActive ? "'Share Tech Mono', ui-monospace" : "'Inter', ui-sans-serif",
+                    color: isActive ? "#00D4FF" : "#8B9CC8",
+                    textShadow: isActive ? "0 0 8px rgba(0, 212, 255, 0.5)" : "none",
+                    letterSpacing: isActive ? "0.08em" : "0.02em",
+                    transition: "all 0.2s ease",
+                  }}
+                >
+                  {item.label}
+                </span>
               </>
             );
 
             return (
               <React.Fragment key={item.label}>
                 <li className="relative">
+                  {/* Active lightsaber indicator */}
                   {isActive && (
                     <div
-                      className="absolute left-[-12px] top-1/2 -translate-y-1/2 w-[3px] h-8 rounded-r-full"
+                      className="absolute left-[-12px] top-1/2 -translate-y-1/2 w-[2px] h-7 rounded-r-full"
                       style={{
-                        background: "#00E5FF",
-                        boxShadow: "0 0 8px rgba(0, 229, 255, 0.5)",
+                        background: "linear-gradient(180deg, #00FFC8, #00D4FF, #00FFC8)",
+                        boxShadow: "0 0 8px rgba(0, 212, 255, 0.8), 0 0 20px rgba(0, 212, 255, 0.4)",
                       }}
                     />
                   )}
                   {isPlaceholder ? (
                     <button
                       onClick={() => toast("Feature coming soon")}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                        isActive
-                          ? "text-[#00E5FF]"
-                          : "text-[#94A3B8] hover:text-[#CBD5E1] hover:bg-white/[0.03]"
-                      }`}
-                      style={isActive ? { background: "rgba(0, 229, 255, 0.08)" } : {}}
+                      className="w-full flex items-center gap-3 px-3 py-2 rounded-md transition-all duration-200"
+                      style={isActive ? {
+                        background: "linear-gradient(90deg, rgba(0, 212, 255, 0.1), rgba(0, 212, 255, 0.03))",
+                        border: "1px solid rgba(0, 212, 255, 0.15)",
+                        boxShadow: "inset 0 0 20px rgba(0, 212, 255, 0.04)",
+                      } : {}}
                     >
                       {inner}
                     </button>
                   ) : (
                     <Link href={item.path}>
                       <div
-                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${
-                          isActive
-                            ? "text-[#00E5FF]"
-                            : "text-[#94A3B8] hover:text-[#CBD5E1] hover:bg-white/[0.03]"
-                        }`}
-                        style={isActive ? { background: "rgba(0, 229, 255, 0.08)" } : {}}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-md transition-all duration-200 cursor-pointer group"
+                        style={isActive ? {
+                          background: "linear-gradient(90deg, rgba(0, 212, 255, 0.1), rgba(0, 212, 255, 0.03))",
+                          border: "1px solid rgba(0, 212, 255, 0.15)",
+                          boxShadow: "inset 0 0 20px rgba(0, 212, 255, 0.04)",
+                        } : {}}
+                        onMouseEnter={(e) => {
+                          if (!isActive) {
+                            (e.currentTarget as HTMLElement).style.background = "rgba(0, 212, 255, 0.04)";
+                            (e.currentTarget as HTMLElement).style.border = "1px solid rgba(0, 212, 255, 0.06)";
+                          }
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!isActive) {
+                            (e.currentTarget as HTMLElement).style.background = "";
+                            (e.currentTarget as HTMLElement).style.border = "";
+                          }
+                        }}
                       >
                         {inner}
                       </div>
                     </Link>
                   )}
                 </li>
-                {/* Separator after Projects group (Dashboard + Projects) */}
+                {/* Separator after Projects */}
                 {item.label === "Projects" && (
                   <li aria-hidden="true">
                     <div
-                      className="my-2 mx-3"
+                      className="my-2 mx-2"
                       style={{
                         height: "1px",
-                        background: "linear-gradient(to right, rgba(0,229,255,0.18), rgba(168,85,247,0.12), transparent)",
+                        background: "linear-gradient(to right, rgba(0,212,255,0.25), rgba(0,212,255,0.08), transparent)",
+                        boxShadow: "0 0 4px rgba(0, 212, 255, 0.15)",
                       }}
                     />
                   </li>
@@ -242,13 +264,24 @@ export default function Sidebar() {
         </ul>
       </nav>
 
-      {/* Bottom Links */}
-      <div className="px-3 pb-6 space-y-1">
+      {/* Bottom links */}
+      <div className="relative px-3 pb-5 pt-3 space-y-0.5"
+        style={{ borderTop: "1px solid rgba(0, 212, 255, 0.08)" }}
+      >
         {bottomItems.map((item) => (
           <button
             key={item.label}
             onClick={() => toast("Feature coming soon")}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#94A3B8] hover:text-[#CBD5E1] hover:bg-white/[0.03] transition-all"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-md transition-all duration-200"
+            style={{ color: "#8B9CC8" }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLElement).style.background = "rgba(0, 212, 255, 0.04)";
+              (e.currentTarget as HTMLElement).style.color = "#B0BDD8";
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLElement).style.background = "";
+              (e.currentTarget as HTMLElement).style.color = "#8B9CC8";
+            }}
           >
             <GradientIcon
               Icon={item.icon}
@@ -256,7 +289,7 @@ export default function Sidebar() {
               active={item.active as [string, string]}
               dimmed={item.dimmed as [string, string]}
             />
-            <span>{item.label}</span>
+            <span className="text-[12.5px] font-medium tracking-wide">{item.label}</span>
           </button>
         ))}
       </div>
